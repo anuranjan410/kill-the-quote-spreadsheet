@@ -25,9 +25,20 @@ export class FileStore implements Store {
   }
   private async writeJSON(p: string, v: unknown) {
     await fs.mkdir(path.dirname(p), { recursive: true });
-    const tmp = p + "." + process.pid + ".tmp";
+    const tmp = p + "." + process.pid + "." + Math.random().toString(36).slice(2) + ".tmp";
     await fs.writeFile(tmp, JSON.stringify(v));
-    await fs.rename(tmp, p);
+    // Windows refuses to rename over a file another handle is reading; retry briefly, then fall back.
+    for (let i = 0; i < 8; i++) {
+      try {
+        await fs.rename(tmp, p);
+        return;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "EPERM" && (e as NodeJS.ErrnoException).code !== "EBUSY") throw e;
+        await new Promise((r) => setTimeout(r, 25 * (i + 1)));
+      }
+    }
+    await fs.writeFile(p, JSON.stringify(v));
+    await fs.rm(tmp, { force: true });
   }
 
   getJSON<T>(key: string) {

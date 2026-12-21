@@ -1,0 +1,71 @@
+import { nanoid } from "nanoid";
+import { z } from "zod";
+import type { OutboxMessage } from "@/lib/domain/types";
+import { anthropic, MODEL } from "@/lib/extract/claude";
+import { extractJson } from "@/lib/extract/claude";
+import { updateMeta } from "@/lib/workspace/state";
+import { actorFrom, getView, json, ledger, passcodeOk, rateLimited } from "@/lib/workspace/view";
+
+export const maxDuration = 300;
+
+const Draft = z.object({
+  title: z.string(),
+  summary: z.string(),
+  lines: z.array(z.object({ id: z.string(), description: z.string(), spec: z.string(), uom: z.string(), qty: z.number() })),
+  questions: z.array(z.object({ id: z.string(), text: z.string(), mandatory: z.boolean(), rule: z.string() })),
+  terms: z.array(z.string()),
+  suppliers: z.array(z.string()),
+  timeline: z.object({ issue: z.string(), clarificationsBy: z.string(), closes: z.string() }),
+  openQuestionsForBuyer: z.array(z.string()),
+  coverEmail: z.object({ subject: z.string(), body: z.string() }),
+});
+
+const SYSTEM = `You are an RFx copilot for an Indian manufacturer's procurement team. Turn the buyer's plain-language need into a structured RFQ draft.
+- Use only what the buyer said and the context given. Where something needed is missing (quantity, spec, date), put a sensible placeholder in the draft and add a question to openQuestionsForBuyer instead of inventing it silently.
+- Line ids are L01, L02, ...; question ids Q1, Q2, .... Mark questions mandatory only when they gate eligibility (certification, lead time, payment terms) and give the pass rule.
+- Ask suppliers to quote per RFQ unit of measure, ex-GST, in INR, with freight stated separately. This keeps quotes comparable.
+- Suppliers: pick from the approved supplier list given, by id.
+- coverEmail is the invitation sent to each supplier.
+Reply with one JSON object only, matching:
+{"title":"","summary":"","lines":[{"id":"L01","description":"","spec":"","uom":"","qty":0}],"questions":[{"id":"Q1","text":"","mandatory":true,"rule":""}],"terms":[""],"suppliers":["id"],"timeline":{"issue":"YYYY-MM-DD","clarificationsBy":"YYYY-MM-DD","closes":"YYYY-MM-DD"},"openQuestionsForBuyer":[""],"coverEmail":{"subject":"","body":""}}`;
+
+const Body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("draft"), need: z.string().trim().min(10).max(4000) }),
+  z.object({ action: z.literal("release"), draft: Draft }),
+]);
+
+export async function POST(req: Request) {
+  if (!passcodeOk(req)) return json({ error: "Demo passcode required" }, 401);
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Bad request" }, 400);
+  const { state } = await getView();
+  const { actor, role } = actorFrom(req);
+
+  if (parsed.data.action === "release") {
+    // Plumbing stub: messages go to the outbox, nothing is emailed.
+    const d = parsed.data.draft;
+    const targets = state.suppliers.filter((s) => d.suppliers.includes(s.id));
+    if (!targets.length) return json({ error: "Pick at least one approved supplier" }, 400);
+    const msgs: OutboxMessage[] = targets.map((s) => ({ id: nanoid(8), to: s.email, supplierId: s.id, subject: d.coverEmail.subject, body: d.coverEmail.body.replace(/\[Supplier[^\]]*\]/gi, s.contactName), createdAt: new Date().toISOString(), createdBy: actor, kind: "rfx_release", status: "queued_stub" }));
+    await updateMeta((m) => ({ ...m, outbox: [...m.outbox, ...msgs] }));
+    await ledger({ actor, role, type: "rfx_released_stub", subject: `rfx:${d.title.slice(0, 40)}`, after: { suppliers: targets.map((s) => s.id), lines: d.lines.length, questions: d.questions.length } });
+    return json({ ok: true, queued: msgs.length });
+  }
+
+  if (rateLimited(req, "copilot", 6)) return json({ error: "Too many drafts in a minute." }, 429);
+  const context = {
+    today: new Date().toISOString().slice(0, 10),
+    buyerCompany: state.rfq.buyerOrg,
+    approvedSuppliers: state.suppliers.map((s) => ({ id: s.id, name: s.name, city: s.city })),
+    policy: state.policy,
+  };
+  const res = await anthropic()
+    .messages.stream({ model: MODEL(), max_tokens: 16000, system: SYSTEM, output_config: { effort: "medium" }, messages: [{ role: "user", content: `Context: ${JSON.stringify(context)}\n\nBuyer's need:\n${parsed.data.need}` }] })
+    .finalMessage();
+  if (res.stop_reason === "refusal") return json({ error: "The model declined this request." }, 422);
+  const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  const r = Draft.safeParse((() => { try { return extractJson(text); } catch { return null; } })());
+  if (!r.success) return json({ error: "Draft did not come back in the expected shape. Try again." }, 502);
+  await ledger({ actor, role, type: "rfx_drafted", subject: `rfx:${r.data.title.slice(0, 40)}`, after: { lines: r.data.lines.length, questions: r.data.questions.length } });
+  return json({ draft: r.data });
+}

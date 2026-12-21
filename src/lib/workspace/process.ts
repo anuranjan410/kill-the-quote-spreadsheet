@@ -88,9 +88,9 @@ export async function processDocument(docId: string, opts: { useCache?: boolean 
         fromCache: !!cached,
       },
     });
-    for (const c of children) {
-      if (await claimDocument(c)) await processDocument(c, opts);
-    }
+    // Children (attachments) are left in "received" state; the client triggers them as separate jobs
+    // so each document gets its own function invocation and time budget.
+    void children;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await setDoc(docId, { status: "failed", error: message });

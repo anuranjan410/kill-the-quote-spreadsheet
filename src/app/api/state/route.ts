@@ -1,0 +1,19 @@
+import { getView, json } from "@/lib/workspace/view";
+
+export async function GET() {
+  const { state, computed } = await getView();
+  return json({
+    rfq: state.rfq,
+    documents: state.documents,
+    fx: state.fx,
+    policy: state.policy,
+    outbox: state.outbox,
+    awards: state.awards,
+    overrides: state.overrides,
+    extractionsMeta: Object.fromEntries(
+      Object.entries(state.extractions).map(([id, x]) => [id, { summary: x.summary, model: x.model, durationMs: x.durationMs, extractedAt: x.extractedAt, kind: x.revision.kind, lines: x.lines.length, warnings: x.warnings, suspicious: x.suspicious }]),
+    ),
+    computed,
+    model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
+  });
+}
