@@ -31,10 +31,12 @@ export function parseXlsx(bytes: Buffer): ParsedDocument {
         if (cell.f) {
           unit.formula = "=" + cell.f;
           if (typeof cell.v === "number") {
-            unit.cached = cell.v;
-            unit.computed = evaluateFormula(cell.f, num);
-            if (unit.computed !== null && valuesDiffer(unit.cached, unit.computed)) {
-              mismatches.push({ locator: unit.locator, sheet: sheetName, row: r + 1, formula: unit.formula, cached: unit.cached, computed: unit.computed });
+            const cached = cell.v;
+            const computed = evaluateFormula(cell.f, num);
+            unit.cached = cached;
+            unit.computed = computed;
+            if (computed !== null && valuesDiffer(cached, computed)) {
+              mismatches.push({ locator: unit.locator, sheet: sheetName, row: r + 1, formula: "=" + cell.f, cached, computed });
             }
           }
         }

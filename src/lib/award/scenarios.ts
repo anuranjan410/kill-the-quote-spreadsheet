@@ -57,7 +57,7 @@ export interface ScenarioResult {
 }
 
 const DEFAULTS = {
-  qualification: "pass_only" as const,
+  qualification: "pass_only" as NonNullable<ScenarioParams["qualification"]>,
   excludeSuppliers: [] as string[],
   includePartial: true,
   maxSuppliers: null as number | null,
