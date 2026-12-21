@@ -219,7 +219,7 @@ function buildCell(
     } else if (price === null) {
       blocked = true;
       status = "NEEDS_REVIEW";
-      reasons.push(`Value unreadable or not stated${line_.notes ? `: ${line_.notes}` : ""} — ask vendor`);
+      reasons.push(`Value unreadable or not stated${line_.notes ? `: ${line_.notes}` : ""}; ask the supplier`);
     }
     // Formula vs cached value
     if (line_.formulaCheck) {
@@ -255,7 +255,7 @@ function buildCell(
       } else {
         blocked = true;
         status = "NEEDS_REVIEW";
-        reasons.push(`Alternative specification offered: ${line_.alternativeNote ?? "differs from RFQ"} — needs Quality approval`);
+        reasons.push(`Alternative specification offered: ${line_.alternativeNote ?? "differs from RFQ"}; needs Quality approval`);
         cell.actions.push("accept_alternative");
       }
     }
@@ -352,7 +352,7 @@ export function compute(state: WorkspaceState): Computed {
     const comparableValue = Math.round(included.reduce((a, c) => a + (c.value ?? 0), 0));
     const freight = m.terms?.freight ?? "not_stated";
     const gst = m.terms?.gstNote ?? "";
-    const gstAnomaly = /\b(12|18)\s*%/.test(gst) ? `GST stated as "${gst}" — GST on corrugated boxes (HSN 4819) is 5% since 22 Sep 2025` : null;
+    const gstAnomaly = /\b(12|18)\s*%/.test(gst) ? `GST stated as "${gst}"; GST on corrugated boxes (HSN 4819) is 5% since 22 Sep 2025` : null;
     const coverageLine = `₹${comparableValue.toLocaleString("en-IN")} across ${included.length}/30 lines · ${30 - included.length} excluded${freight === "extra_actuals" ? " · freight at actuals not included" : freight === "extra_fixed" ? " · fixed freight not included" : ""}${m.terms?.discounts.length ? " · conditional discount not applied" : ""}`;
     return {
       supplier: s,
@@ -394,9 +394,9 @@ export function compute(state: WorkspaceState): Computed {
     if (missing.length && missing.length < 30) exceptions.push({ id: `${sid}/coverage`, severity: "info", supplierId: sid, type: "COVERAGE", title: `${sum.supplier.name} quoted ${30 - missing.length} of 30 lines`, detail: `Not quoted: ${missing.join(", ")}`, actions: ["draft_question"] });
     for (const c of sum.qualification.checks.filter((c) => c.mandatory && c.result !== "PASS"))
       exceptions.push({ id: `${sid}/${c.questionId}`, severity: c.result === "FAIL" ? "blocking" : "review", supplierId: sid, type: "QUALIFICATION", title: `${sum.supplier.name} · ${c.questionId} ${c.result}: ${c.reason}`, detail: c.question, actions: ["draft_question"] });
-    for (const sus of sum.suspicious) exceptions.push({ id: `${sid}/suspicious/${sus.locator}`, severity: "review", supplierId: sid, type: "SECURITY", title: `${sum.supplier.name}: instruction-like text found in ${sus.filename} (ignored)`, detail: `"${sus.quote}" — ${sus.reason}`, actions: [] });
-    for (const d of sum.discounts) exceptions.push({ id: `${sid}/discount/${d.pct}`, severity: "info", supplierId: sid, type: "CONDITIONAL_DISCOUNT", title: `${sum.supplier.name}: ${d.pct}% discount ${d.condition ? `if ${d.condition}` : ""} — not in base case`, detail: d.evidence.quote, actions: [] });
-    if (sum.freight === "extra_actuals" || sum.freight === "extra_fixed") exceptions.push({ id: `${sid}/freight`, severity: "info", supplierId: sid, type: "FREIGHT", title: `${sum.supplier.name}: freight extra${sum.freight === "extra_actuals" ? " at actuals" : ""} — compare on quoted price; landed cost unknown`, detail: sum.terms?.freightNote ?? "", actions: ["draft_question"] });
+    for (const sus of sum.suspicious) exceptions.push({ id: `${sid}/suspicious/${sus.locator}`, severity: "review", supplierId: sid, type: "SECURITY", title: `${sum.supplier.name}: instruction-like text found in ${sus.filename} (ignored)`, detail: `"${sus.quote}"; ${sus.reason}`, actions: [] });
+    for (const d of sum.discounts) exceptions.push({ id: `${sid}/discount/${d.pct}`, severity: "info", supplierId: sid, type: "CONDITIONAL_DISCOUNT", title: `${sum.supplier.name}: ${d.pct}% discount ${d.condition ? `if ${d.condition}` : ""}; not in base case`, detail: d.evidence.quote, actions: [] });
+    if (sum.freight === "extra_actuals" || sum.freight === "extra_fixed") exceptions.push({ id: `${sid}/freight`, severity: "info", supplierId: sid, type: "FREIGHT", title: `${sum.supplier.name}: freight extra${sum.freight === "extra_actuals" ? " at actuals" : ""}; compare on quoted price; landed cost unknown`, detail: sum.terms?.freightNote ?? "", actions: ["draft_question"] });
     if (sum.gstAnomaly) exceptions.push({ id: `${sid}/gst`, severity: "info", supplierId: sid, type: "TERMS", title: `${sum.supplier.name}: stale GST rate`, detail: sum.gstAnomaly, actions: ["draft_question"] });
     for (const n of sum.termsNotes) exceptions.push({ id: `${sid}/terms/${n.slice(0, 20)}`, severity: "info", supplierId: sid, type: "TERMS", title: `${sum.supplier.name}: terms changed across documents`, detail: n, actions: [] });
     for (const d of sum.documents.filter((d) => d.status === "failed")) exceptions.push({ id: `${sid}/doc/${d.id}`, severity: "blocking", supplierId: sid, type: "EXTRACTION_FAILED", title: `${sum.supplier.name}: ${d.filename} failed to extract`, detail: d.error ?? "", actions: [] });

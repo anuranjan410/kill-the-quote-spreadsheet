@@ -128,7 +128,7 @@ export function useWorkspace() {
 
 // ---------- formatting ----------
 export const inr = (n: number | null | undefined, digits = 2) =>
-  n === null || n === undefined ? "—" : "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: digits });
+  n === null || n === undefined ? "—" : "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const inrBig = (n: number | null | undefined) => {
   if (n === null || n === undefined) return "—";
   if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 2 })} cr`;

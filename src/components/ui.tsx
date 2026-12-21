@@ -14,7 +14,7 @@ const TONES = {
   red: "bg-rose-50 text-rose-800 ring-rose-200",
   grey: "bg-slate-100 text-slate-700 ring-slate-200",
   blue: "bg-blue-50 text-blue-800 ring-blue-200",
-  violet: "bg-violet-50 text-violet-800 ring-violet-200",
+  teal: "bg-teal-50 text-teal-800 ring-teal-200",
 } as const;
 export type Tone = keyof typeof TONES;
 
@@ -29,7 +29,7 @@ export function Badge({ tone = "grey", children, title }: { tone?: Tone; childre
 export const qualTone = (s: string): Tone => (s === "PASS" ? "green" : s === "FAIL" ? "red" : s === "NEEDS_REVIEW" ? "amber" : "grey");
 export const compTone = (s: string): Tone => (s === "COMPARABLE" ? "green" : s === "PARTIALLY_COMPARABLE" ? "amber" : "red");
 export const sevTone = (s: string): Tone => (s === "blocking" ? "red" : s === "review" ? "amber" : "blue");
-export const docTone = (s: string): Tone => (s === "extracted" ? "green" : s === "failed" ? "red" : s === "received" ? "grey" : "violet");
+export const docTone = (s: string): Tone => (s === "extracted" ? "green" : s === "failed" ? "red" : s === "received" ? "grey" : "teal");
 
 export function Button({ children, onClick, kind = "secondary", disabled, type = "button", title, small }: { children: React.ReactNode; onClick?: () => void; kind?: "primary" | "secondary" | "danger" | "ghost"; disabled?: boolean; type?: "button" | "submit"; title?: string; small?: boolean }) {
   const k = {
@@ -54,7 +54,7 @@ export function PageTitle({ title, sub, right }: { title: string; sub?: React.Re
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-        {sub && <p className="mt-0.5 text-sm text-slate-600">{sub}</p>}
+        {sub && <p className="mt-0.5 max-w-[60ch] text-sm text-slate-600">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
     </div>

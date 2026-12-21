@@ -24,11 +24,11 @@ function loadPreview(id: string) {
   return cache.get(id)!;
 }
 
-const EV_LABEL: Record<string, { tone: "green" | "amber" | "red" | "violet" | "grey"; text: string; help: string }> = {
+const EV_LABEL: Record<string, { tone: "green" | "amber" | "red" | "teal" | "grey"; text: string; help: string }> = {
   matched: { tone: "green", text: "evidence found at stated location", help: "Code found the quoted text exactly where the AI said it was." },
   relocated: { tone: "amber", text: "evidence found nearby", help: "Code found the quoted text, but not at the exact location the AI gave." },
   not_found: { tone: "red", text: "evidence not found", help: "Code could not find the quoted text in the document. Treat the value as unverified." },
-  image_read: { tone: "violet", text: "read from photo", help: "Photos have no text layer, so this is the AI's reading. Check it against the image." },
+  image_read: { tone: "teal", text: "read from photo", help: "Photos have no text layer, so this is the AI's reading. Check it against the image." },
   pdf_unverified: { tone: "amber", text: "PDF text not checkable", help: "The PDF's text layer could not confirm the quote." },
 };
 
@@ -106,7 +106,7 @@ export function EvidenceViewer({ ev }: { ev: Evidence }) {
         {unit && (
           <details className="mt-2 text-xs">
             <summary className="cursor-pointer text-slate-600">Text of page {page}</summary>
-            <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap font-mono text-[11px]"><Highlight text={unit.text} quote={ev.quote} /></pre>
+            <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap font-mono text-xs"><Highlight text={unit.text} quote={ev.quote} /></pre>
           </details>
         )}
       </div>
@@ -152,7 +152,7 @@ export function EvidenceViewer({ ev }: { ev: Evidence }) {
                     return (
                       <td key={c} className={"px-1.5 py-1 align-top " + (u?.locator === ev.locator ? "font-semibold ring-2 ring-yellow-500 ring-inset" : "") + (bad ? " text-rose-700" : "")} title={u?.formula ? `=${u.formula.replace(/^=/, "")}${u.computed !== undefined && u.computed !== null ? ` → ${u.computed}` : ""}` : undefined}>
                         {u?.text}
-                        {bad && <div className="text-[10px]">={u!.formula!.replace(/^=/, "")} → {u!.computed}</div>}
+                        {bad && <div className="text-xs">={u!.formula!.replace(/^=/, "")} → {u!.computed}</div>}
                       </td>
                     );
                   })}

@@ -35,7 +35,7 @@ function RichText({ text }: { text: string }) {
         const parts = body.split(/(\*\*[^*]+\*\*|\[S:[^\]]+\])/g).map((p, j) => {
           if (p.startsWith("**")) return <b key={j}>{p.slice(2, -2)}</b>;
           const m = /^\[S:([a-z]+)(?:\/(L\d+|Q\d+))?\]$/.exec(p);
-          if (m) return <span key={j} title="Source: the tool data for this supplier/line" className="mx-0.5 rounded bg-slate-200 px-1 text-[11px] text-slate-700">{supplierName(view, m[1]).split(" ")[0]}{m[2] ? `·${m[2]}` : ""}</span>;
+          if (m) return <span key={j} title="Source: the tool data for this supplier/line" className="mx-0.5 rounded bg-slate-200 px-1 text-xs text-slate-700">{supplierName(view, m[1]).split(" ")[0]}{m[2] ? `·${m[2]}` : ""}</span>;
           return <span key={j}>{p}</span>;
         });
         if (/^#+\s/.test(para)) return <p key={i} className="font-semibold">{para.replace(/^#+\s/, "")}</p>;
@@ -52,7 +52,7 @@ function ArtifactView({ a }: { a: Artifact }) {
     const s = a.scenario;
     return (
       <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
-        <p className="font-medium">{a.title}: <span className="tabular">{inrBig(s.total)}</span> {s.hypothetical && <Badge tone="violet">HYPOTHETICAL</Badge>}</p>
+        <p className="font-medium">{a.title}: <span className="tabular">{inrBig(s.total)}</span> {s.hypothetical && <Badge tone="teal">HYPOTHETICAL</Badge>}</p>
         <p className="text-xs text-slate-600">{s.coverageLine}</p>
         <p className="text-xs text-slate-600">{s.supplierTotals.map((t) => `${supplierName(view, t.supplierId)}: ${t.lines} lines`).join(" · ")}</p>
       </div>

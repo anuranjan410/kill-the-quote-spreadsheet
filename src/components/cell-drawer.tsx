@@ -176,12 +176,12 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
         )}
 
         {alt && (
-          <section className="mt-5 rounded-lg border border-violet-200 bg-violet-50 p-3">
-            <h3 className="text-sm font-semibold text-violet-900">Alternative offered</h3>
+          <section className="mt-5 rounded-lg border border-teal-200 bg-teal-50 p-3">
+            <h3 className="text-sm font-semibold text-teal-900">Alternative offered</h3>
             <p className="text-sm">
               {alt.raw ? `${alt.raw.currency ?? ""} ${alt.raw.price} ${alt.raw.basis}` : ""} → {inr(alt.inrPerUnit)} per {line.uom}
             </p>
-            <p className="text-sm text-violet-900">{alt.alternativeNote}</p>
+            <p className="text-sm text-teal-900">{alt.alternativeNote}</p>
             {alt.evidence && <div className="mt-2"><EvidenceViewer key={alt.evidence.docId} ev={alt.evidence} /></div>}
           </section>
         )}

@@ -113,9 +113,9 @@ function Exceptions() {
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge tone={sevTone(e.severity)}>{e.severity}</Badge>
                           {e.rfqLineId && <code className="text-xs">{e.rfqLineId}</code>}
-                          <span className="font-medium">{e.title}</span>
+                          <span className="max-w-[62ch] font-medium">{e.title}</span>
                         </div>
-                        {e.detail && <p className="mt-0.5 text-slate-600">{e.detail}</p>}
+                        {e.detail && <p className="mt-0.5 max-w-[60ch] text-slate-600">{e.detail}</p>}
                       </div>
                       {cell && (
                         <Button small onClick={() => setOpen(cell)}>

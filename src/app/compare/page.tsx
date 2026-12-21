@@ -81,9 +81,9 @@ function Compare() {
                             {notQuoted ? "not quoted" : cell.inrPerUnit !== null ? inr(cell.inrPerUnit) : "blocked"}
                           </span>
                           {cell.comparability === "BLOCKED" && cell.inrPerUnit !== null && <span className="ml-1 text-xs">(excluded)</span>}
-                          {alt && <span className="ml-1 rounded bg-violet-200 px-1 text-[10px] text-violet-900">alt</span>}
-                          {cell.buyerDecision && <span className="ml-1 text-[10px] text-blue-700" title={cell.buyerDecision}>●</span>}
-                          <div className="truncate text-[11px]">{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
+                          {alt && <span className="ml-1 rounded bg-teal-200 px-1 text-xs text-teal-900">alt</span>}
+                          {cell.buyerDecision && <span className="ml-1 text-xs text-blue-700" title={cell.buyerDecision}>●</span>}
+                          <div className="truncate text-xs">{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
                         </button>
                       </td>
                     );
@@ -98,7 +98,7 @@ function Compare() {
               {sups.map((s) => (
                 <td key={s.supplier.id} className="px-2 py-2 align-top">
                   <div className="font-semibold tabular">{s.linesIncluded ? inrBig(s.comparableValue) : "—"}</div>
-                  <div className="text-[11px] text-slate-600">{s.coverageLine.replace(/^₹[\d,]+ /, "")}</div>
+                  <div className="text-xs text-slate-600">{s.coverageLine.replace(/^₹[\d,]+ /, "")}</div>
                 </td>
               ))}
             </tr>

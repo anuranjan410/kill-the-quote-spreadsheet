@@ -133,7 +133,7 @@ function Award() {
               <Card className="p-4">
                 <div className="flex flex-wrap items-baseline gap-3">
                   <p className="text-2xl font-semibold tabular">{inrBig(r.total)}</p>
-                  {r.hypothetical && <Badge tone="violet">HYPOTHETICAL</Badge>}
+                  {r.hypothetical && <Badge tone="teal">HYPOTHETICAL</Badge>}
                   {r.infeasible.length > 0 && <Badge tone="red">infeasible</Badge>}
                 </div>
                 <p className="text-sm text-slate-700">{r.coverageLine}</p>
@@ -174,7 +174,7 @@ function Award() {
                     {r.allocation.map((a) => (
                       <tr key={a.rfqLineId} className="border-t border-slate-100">
                         <td className="px-3 py-1.5"><b>{a.rfqLineId}</b> {a.description}</td>
-                        <td className="px-3 py-1.5">{name(a.supplierId)} {a.comparability === "PARTIALLY_COMPARABLE" && <Badge tone="amber" title={a.caveats.join("; ")}>caveat</Badge>} {a.hypothetical && <Badge tone="violet">hypothetical</Badge>}</td>
+                        <td className="px-3 py-1.5">{name(a.supplierId)} {a.comparability === "PARTIALLY_COMPARABLE" && <Badge tone="amber" title={a.caveats.join("; ")}>caveat</Badge>} {a.hypothetical && <Badge tone="teal">hypothetical</Badge>}</td>
                         <td className="px-3 py-1.5 text-right tabular">{inr(a.inrPerUnit)}</td>
                         <td className="px-3 py-1.5 text-right tabular">{a.qty.toLocaleString("en-IN")}</td>
                         <td className="px-3 py-1.5 text-right tabular">{inr(a.value, 0)}</td>

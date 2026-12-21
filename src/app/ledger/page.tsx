@@ -58,7 +58,7 @@ function Ledger() {
                   {e.reason && <p>“{e.reason}”</p>}
                   {e.after !== undefined && <details><summary className="cursor-pointer text-slate-600">data</summary><pre className="max-w-md overflow-auto whitespace-pre-wrap">{JSON.stringify(e.after, null, 1)}</pre></details>}
                 </td>
-                <td className="px-3 py-1.5 font-mono text-[11px] text-slate-600" title={e.hash}>{e.hash.slice(0, 10)}…</td>
+                <td className="px-3 py-1.5 font-mono text-xs text-slate-600" title={e.hash}>{e.hash.slice(0, 10)}…</td>
               </tr>
             ))}
           </tbody>

@@ -130,7 +130,7 @@ function Inbox() {
                 {s.coverage.partial > 0 && <Badge tone="amber">{s.coverage.partial} with caveat</Badge>}
                 {s.coverage.blocked > 0 && <Badge tone="red">{s.coverage.blocked} blocked</Badge>}
                 {s.coverage.notQuoted > 0 && <Badge tone="grey">{s.coverage.notQuoted} not quoted</Badge>}
-                {s.coverage.alternatives > 0 && <Badge tone="violet">{s.coverage.alternatives} alternative</Badge>}
+                {s.coverage.alternatives > 0 && <Badge tone="teal">{s.coverage.alternatives} alternative</Badge>}
                 {s.suspicious.length > 0 && <Badge tone="red" title="Text inside the document tried to instruct the AI. It was ignored.">⚠ instruction-like text ignored</Badge>}
                 {s.gstAnomaly && <Badge tone="amber" title={s.gstAnomaly}>GST note</Badge>}
               </div>
