@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import type { OutboxMessage } from "@/lib/domain/types";
+import { clarificationFacts } from "@/lib/clarify/facts";
 import { anthropic, MODEL } from "@/lib/extract/claude";
 import { updateMeta } from "@/lib/workspace/state";
 import { actorFrom, getView, json, ledger, passcodeOk, rateLimited } from "@/lib/workspace/view";
@@ -25,22 +26,10 @@ export async function POST(req: Request) {
   const { state, computed } = await getView();
   const supplier = state.suppliers.find((s) => s.id === parsed.data.supplierId);
   if (!supplier) return json({ error: "Unknown supplier" }, 404);
-  // Only this supplier's exceptions are sent, so no other supplier's data can leak into the email.
-  const issues = computed.exceptions.filter((e) => e.supplierId === supplier.id && parsed.data.exceptionIds.includes(e.id));
-  if (!issues.length) return json({ error: "No matching open exceptions for this supplier" }, 404);
-
-  const facts = issues.map((e, i) => {
-    const row = e.rfqLineId ? computed.lines.find((r) => r.line.id === e.rfqLineId) : null;
-    const cell = row?.cells[supplier.id];
-    return {
-      n: i + 1,
-      line: row ? `${row.line.id} ${row.line.description} ${row.line.dimsMm ?? ""}`.trim() : undefined,
-      issue: `${e.title}. ${e.detail}`,
-      theirDocument: cell?.sourceFile,
-      reference: cell?.evidence?.locator,
-      whatTheyWrote: cell?.evidence?.quote,
-    };
-  });
+  // Only this supplier's own exceptions and evidence are sent, so no competitor data can leak into the email.
+  const facts = clarificationFacts(computed, supplier.id, parsed.data.exceptionIds);
+  if (!facts.length) return json({ error: "No matching open exceptions for this supplier" }, 404);
+  const issueIds = computed.exceptions.filter((e) => e.supplierId === supplier.id && parsed.data.exceptionIds.includes(e.id)).map((e) => e.id);
   const { actor, role } = actorFrom(req);
   const res = await anthropic()
     .messages.stream({
@@ -61,6 +50,6 @@ export async function POST(req: Request) {
   }
   const msg: OutboxMessage = { id: nanoid(8), to: supplier.email, supplierId: supplier.id, subject: draft.subject, body: draft.body, createdAt: new Date().toISOString(), createdBy: actor, kind: "clarification", status: "draft" };
   await updateMeta((m) => ({ ...m, outbox: [...m.outbox, msg] }));
-  await ledger({ actor, role, type: "clarification_drafted", subject: `supplier:${supplier.id}`, after: { outboxId: msg.id, exceptions: issues.map((e) => e.id) } });
+  await ledger({ actor, role, type: "clarification_drafted", subject: `supplier:${supplier.id}`, after: { outboxId: msg.id, exceptions: issueIds } });
   return json({ ok: true, message: msg });
 }

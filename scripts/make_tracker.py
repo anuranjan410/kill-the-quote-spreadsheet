@@ -26,7 +26,7 @@ T = [
  ("2. Design", "Low-level design (modules, data model, statuses, APIs)", "spec §2; src/lib/domain/types.ts", "Claude", "Done", "P0", D(21,16,30), ""),
  ("2. Design", "Implementation plan (13 tasks + review focus)", "docs/superpowers/plans/...md", "Claude", "Done", "P0", D(21,16,40), ""),
  ("2. Design", "Synthetic supplier documents (5 formats, planted traps) + answer key", "data/supplier_documents, data/golden_truth", "Claude", "Done", "P0", D(21,17), "14/14 dataset checks pass"),
- ("2. Design", "UI screen layout (dashboard, grid, evidence drawer, award, analyst)", "To do with the UI build", "Claude", "Not started", "P1", D(21,19), ""),
+ ("2. Design", "UI screen layout (dashboard, grid, evidence drawer, award, analyst)", "Built directly in the screens", "Claude", "Done", "P1", D(21,19), ""),
  ("3. Build: engine & AI", "Project scaffold (Next.js 16, TS, Tailwind, vitest)", "repo root", "Claude", "Done", "P0", D(21,16,45), ""),
  ("3. Build: engine & AI", "Store (file + Postgres) and hash-chained ledger", "src/lib/store, src/lib/ledger", "Claude", "Done", "P0", D(21,16,45), "Windows rename retry added"),
  ("3. Build: engine & AI", "Parsers: xlsx, docx, eml, pdf, image", "src/lib/ingest", "Claude", "Done", "P0", D(21,16,50), ""),
@@ -36,22 +36,22 @@ T = [
  ("3. Build: engine & AI", "Award scenarios (capacity, max suppliers, baselines)", "src/lib/award/scenarios.ts", "Claude", "Done", "P0", D(21,16,55), ""),
  ("3. Build: engine & AI", "Excel export of comparison/award", "src/lib/export/xlsx.ts", "Claude", "Done", "P1", D(21,17), "Not yet run end to end"),
  ("3. Build: engine & AI", "API routes: state, process, file, preview, review, ledger, reset, award, export", "src/app/api", "Claude", "Done", "P0", D(21,17), "Type-checked; not yet called over HTTP"),
- ("3. Build: engine & AI", "Analyst agent (tool loop, tables, charts, export)", "src/lib/analyst, /api/analyst", "Claude", "In progress", "P0", D(21,18,30), "Written, not yet run"),
- ("3. Build: engine & AI", "Supplier clarification email drafts", "/api/clarify", "Claude", "In progress", "P1", D(21,18,30), "Written, not yet run"),
- ("3. Build: engine & AI", "RFx copilot (draft + stub release)", "/api/copilot", "Claude", "In progress", "P1", D(21,18,30), "Written, not yet run"),
+ ("3. Build: engine & AI", "Analyst agent (tool loop, tables, charts, export)", "src/lib/analyst, /api/analyst", "Claude", "Done", "P0", D(21,18,30), "Verified live: VP split question answered with 4 tool calls"),
+ ("3. Build: engine & AI", "Supplier clarification email drafts", "/api/clarify", "Claude", "Done", "P1", D(21,18,30), "Verified live: MetroPack email cites its own file only"),
+ ("3. Build: engine & AI", "RFx copilot (draft + stub release)", "/api/copilot", "Claude", "In progress", "P1", D(21,18,30), "Built; not yet run live"),
  ("3. Build: engine & AI", "Polish: merge duplicate 'terms changed' exceptions", "src/lib/compute", "Claude", "Not started", "P2", D(22,12), "Seen in real run"),
- ("4. Build: screens", "Dashboard + inbox with Process all and live status", "src/app/page.tsx", "Claude", "Not started", "P0", D(21,21), ""),
- ("4. Build: screens", "Comparison grid with colours and coverage lines", "src/app/compare", "Claude", "Not started", "P0", D(21,22), ""),
- ("4. Build: screens", "Evidence drawer (pdf/image/xlsx/docx/eml, history, actions)", "components", "Claude", "Not started", "P0", D(21,23), ""),
- ("4. Build: screens", "Exceptions queue with draft-question button", "src/app/exceptions", "Claude", "Not started", "P0", D(22,1), ""),
- ("4. Build: screens", "Award page (scenario controls, submit/approve, export)", "src/app/award", "Claude", "Not started", "P0", D(22,2), ""),
- ("4. Build: screens", "Analyst chat with charts and tables", "src/app/analyst", "Claude", "Not started", "P0", D(22,3), ""),
- ("4. Build: screens", "RFx copilot page", "src/app/copilot", "Claude", "Not started", "P1", D(22,4), ""),
- ("4. Build: screens", "Ledger page, role switcher, 'synthetic data' labels", "src/app/ledger", "Claude", "Not started", "P1", D(22,5), ""),
- ("5. Quality & testing", "Unit tests (engine, store, parsers, award)", "tests/unit (31 passing)", "Claude", "Done", "P0", D(21,17), ""),
- ("5. Quality & testing", "Extraction accuracy eval vs answer key", "scripts/eval.ts -> tests/extraction/RESULTS.md", "Claude", "Not started", "P0", D(22,8), "Report real numbers, whatever they are"),
- ("5. Quality & testing", "Security tests (prompt injection, supplier isolation)", "tests/security", "Claude", "Not started", "P0", D(22,9), ""),
- ("5. Quality & testing", "Analyst conversation tests (VP question, FX refusal)", "tests/analyst", "Claude", "Not started", "P0", D(22,10), ""),
+ ("4. Build: screens", "Dashboard + inbox with Process all and live status", "src/app/page.tsx", "Claude", "Done", "P0", D(21,21), ""),
+ ("4. Build: screens", "Comparison grid with colours and coverage lines", "src/app/compare", "Claude", "Done", "P0", D(21,22), ""),
+ ("4. Build: screens", "Evidence drawer (pdf/image/xlsx/docx/eml, history, actions)", "src/components/cell-drawer.tsx, evidence.tsx", "Claude", "Done", "P0", D(21,23), ""),
+ ("4. Build: screens", "Exceptions queue with draft-question button", "src/app/exceptions", "Claude", "Done", "P0", D(22,1), ""),
+ ("4. Build: screens", "Award page (scenario controls, submit/approve, export)", "src/app/award", "Claude", "Done", "P0", D(22,2), ""),
+ ("4. Build: screens", "Analyst chat with charts and tables", "src/app/analyst", "Claude", "Done", "P0", D(22,3), ""),
+ ("4. Build: screens", "RFx copilot page", "src/app/copilot", "Claude", "In progress", "P1", D(22,4), ""),
+ ("4. Build: screens", "Ledger page, role switcher, 'synthetic data' labels", "src/app/ledger", "Claude", "Done", "P1", D(22,5), ""),
+ ("5. Quality & testing", "Unit tests (engine, store, parsers, award)", "tests/unit + tests/security (49 passing)", "Claude", "Done", "P0", D(21,17), ""),
+ ("5. Quality & testing", "Extraction accuracy eval vs answer key", "scripts/eval.mts -> tests/extraction/RESULTS.md", "Claude", "Done", "P0", D(22,8), "174/174 lines, 164/164 prices, 144/144 final, 15/15 traps, 5/5 qualification; 10 ambiguous lines flagged"),
+ ("5. Quality & testing", "Security tests (prompt injection, supplier isolation)", "tests/security (14 tests)", "Claude", "Done", "P0", D(22,9), "Roles, award gate, STALE, supplier isolation, passcode"),
+ ("5. Quality & testing", "Analyst conversation tests (VP question, FX refusal)", "scripts/analyst-eval.mts -> tests/extraction/ANALYST.md", "Claude", "Done", "P0", D(22,10), "Real model, 4 conversations"),
  ("5. Quality & testing", "Playwright end-to-end run of the demo path", "tests/e2e", "Claude", "Not started", "P0", D(22,11), ""),
  ("5. Quality & testing", "Code review of the full diff and fixes", "/code-review", "Claude", "Not started", "P0", D(22,12), ""),
  ("5. Quality & testing", "Lighthouse + accessibility pass", "report in docs/", "Claude", "Not started", "P2", D(22,13), ""),
@@ -105,7 +105,7 @@ for i, w in enumerate(widths, 1):
 for c in ws[1]:
     c.font = hdr_font; c.fill = hdr_fill; c.alignment = Alignment(vertical="center", wrap_text=True); c.border = border
 ws.row_dimensions[1].height = 22
-now = D(21, 17, 10)
+now = D(21, 17, 40)
 for n, t in enumerate(T, 1):
     r = n + 1
     ph, task, out, owner, st, pr, due, note = t

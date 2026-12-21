@@ -38,7 +38,8 @@ export async function POST(req: Request) {
   if (b.action === "submit") {
     const r = runScenario(computed, state.rfq, b.params);
     const gate: string[] = [];
-    if (r.hypothetical) gate.push("Scenario uses an unapproved what-if FX rate.");
+    // Any what-if FX rate blocks submission, even if no USD quote won a line: the saved scenario must contain only approved inputs.
+    if (r.hypothetical || r.params.hypotheticalUsdInr) gate.push("Scenario uses an unapproved what-if FX rate. Remove it or have finance approve a rate.");
     if (r.infeasible.length) gate.push(...r.infeasible);
     if (r.unawardable.length && !b.exclusionsAcknowledged) gate.push(`${r.unawardable.length} line(s) cannot be awarded; acknowledge them as excluded first.`);
     if (r.params.applyConditionalDiscounts) gate.push("Award totals may not include conditional discounts; submit the base case.");

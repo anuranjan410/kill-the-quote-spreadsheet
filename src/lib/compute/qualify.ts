@@ -31,8 +31,22 @@ export function parseQuantity(s: string | null | undefined): number | null {
 }
 
 const onRequest = (s: string) => /on request|upon request|if required|can be arranged/i.test(s);
-const isNo = (s: string) => /^\s*no\b|\bnot\b|\bdo not\b|\bdon't\b|\bunable\b/i.test(s);
-const isYes = (s: string) => /\byes\b|\bcertified\b|\bwill provide\b|\baccept|\bok\b|\bokay\b|\bavailable\b|\bprovided\b|\bincluded\b|\bwith every\b|\bper sku\b|acceptable|agree/i.test(s);
+// A "not" only counts as a refusal when it negates the commitment itself ("not certified", "do not accept"),
+// not a side note ("certificate not attached", "basis date not stated").
+const REFUSAL = /^\s*no\b|\b(?:not|never)\s+(?:iso\s+)?(?:certified|accept\w*|agree\w*|able|possible|provide\w*|offer\w*|available)\b|\b(?:do|does|did|will|can|could|would)\s*(?:not|n't)\b|\bcannot\b|\bcan't\b|\bunable\b|\bdeclin\w*|\bwon't\b/i;
+const YES = /^\s*yes\b|\byes\b|\bcertified\b|\bwill provide\b|\baccept|\bok\b|\bokay\b|\bavailable\b|\bprovided\b|\bincluded\b|\bwith every\b|\bper sku\b|acceptable|agree/i;
+
+export function answerPolarity(s: string): "yes" | "no" | "unclear" {
+  if (/^\s*yes\b/i.test(s)) return "yes";
+  if (REFUSAL.test(s)) return "no";
+  return YES.test(s) ? "yes" : "unclear";
+}
+export function statedDays(s: string): number | null {
+  const m = /(\d{1,3})\s*(?:-\s*)?days?\b/i.exec(s);
+  return m ? parseInt(m[1], 10) : null;
+}
+const isNo = (s: string) => answerPolarity(s) === "no";
+const isYes = (s: string) => answerPolarity(s) === "yes";
 
 export function qualify(rfq: Rfq, m: MergedSupplier, policy: Policy, overrides: Override[], supplierId: string): QualificationResult {
   const ans = (id: string) => m.answers.get(id) ?? null;
@@ -81,8 +95,9 @@ export function qualify(rfq: Rfq, m: MergedSupplier, policy: Policy, overrides: 
   // Q6 payment terms
   {
     const a = ans("Q6");
-    const days = m.terms?.paymentTermsDays ?? null;
-    if (a && isNo(a.answer)) push("Q6", "FAIL", "Does not accept 60-day terms");
+    const days = (a ? statedDays(a.answer) : null) ?? m.terms?.paymentTermsDays ?? null;
+    if (a && isNo(a.answer)) push("Q6", "FAIL", `Does not accept ${policy.requiredPaymentDays}-day terms`);
+    else if (days !== null) push("Q6", days >= policy.requiredPaymentDays ? "PASS" : "FAIL", `Payment ${days} days stated`);
     else if (a && isYes(a.answer)) push("Q6", "PASS", "Accepts 60-day terms");
     else if (days !== null) push("Q6", days >= policy.requiredPaymentDays ? "PASS" : "FAIL", `Payment ${days} days stated in terms`);
     else push("Q6", "NOT_STATED", "Payment terms not stated");
