@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# Aerchain's brief is marked CONFIDENTIAL: keep it out of the public repo
+source_material/
+
+# large media
+recordings/*
+!recordings/.gitkeep
+!recordings/*.md
+
+# build / deps
+node_modules/
+.next/
+dist/
+build/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+coverage/
+*.db
+*.sqlite
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
