@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { resolveCitation, type CitationData } from "@/lib/analyst/cite";
 import type { Artifact } from "@/lib/analyst/tools";
+import type { Cell } from "@/lib/compute";
+import { CellDrawer } from "@/components/cell-drawer";
 import { Badge, Button, Card, PageTitle, Ready } from "@/components/ui";
 import { inrBig, supplierName, useWorkspace } from "@/components/workspace";
 
@@ -24,8 +27,45 @@ const SUGGESTIONS = [
 ];
 const COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#dc2626"];
 
-function RichText({ text }: { text: string }) {
+const CHIP = "mx-0.5 rounded px-1 text-xs";
+
+/** A source chip the reader can follow. Code checks the citation against live data first. */
+function Source({ token, data, onOpen }: { token: string; data: CitationData; onOpen: (s: string, l: string) => void }) {
   const { view } = useWorkspace();
+  const c = resolveCitation(token, data);
+  const short = (id: string) => supplierName(view, id).split(" ")[0];
+  if (!c || c.kind === "not_found")
+    return (
+      <span title="The analyst cited a source that is not in the data. Treat this claim as unchecked." className={`${CHIP} bg-rose-100 text-rose-900 line-through`}>
+        {token.replace(/^\[S:|\]$/g, "")}
+        <span className="sr-only"> (source not found)</span>
+      </span>
+    );
+  if (c.kind === "cell")
+    return (
+      <button type="button" aria-label={`Source: ${short(c.supplierId)}·${c.lineId}, open the evidence`} onClick={() => onOpen(c.supplierId, c.lineId)} className={`${CHIP} bg-slate-200 text-slate-800 underline decoration-dotted hover:bg-slate-300 focus-visible:outline-2 focus-visible:outline-blue-600`}>
+        {short(c.supplierId)}·{c.lineId}
+      </button>
+    );
+  const href = c.kind === "question" ? `/compare#q-${c.questionId}` : "/compare";
+  const what = c.kind === "question" ? `${short(c.supplierId)}·${c.questionId}, open the questionnaire` : `${short(c.supplierId)}, open the comparison`;
+  return (
+    <a href={href} aria-label={`Source: ${what}`} className={`${CHIP} bg-slate-200 text-slate-800 underline decoration-dotted hover:bg-slate-300`}>
+      {short(c.supplierId)}
+      {c.kind === "question" ? `·${c.questionId}` : ""}
+    </a>
+  );
+}
+
+function RichText({ text, onOpen }: { text: string; onOpen: (s: string, l: string) => void }) {
+  const { view } = useWorkspace();
+  const c = view!.computed;
+  const data: CitationData = {
+    supplierIds: c.suppliers.map((s) => s.supplier.id),
+    lineIds: c.lines.map((r) => r.line.id),
+    questionIds: view!.rfq.questions.map((q) => q.id),
+    hasCell: (s, l) => !!c.lines.find((r) => r.line.id === l)?.cells[s],
+  };
   return (
     <div className="space-y-1.5 text-sm leading-6">
       {text.split(/\n{1,}/).map((para, i) => {
@@ -34,8 +74,7 @@ function RichText({ text }: { text: string }) {
         const body = para.replace(/^\s*([-*•]|\d+[.)])\s+/, "");
         const parts = body.split(/(\*\*[^*]+\*\*|\[S:[^\]]+\])/g).map((p, j) => {
           if (p.startsWith("**")) return <b key={j}>{p.slice(2, -2)}</b>;
-          const m = /^\[S:([a-z]+)(?:\/(L\d+|Q\d+))?\]$/.exec(p);
-          if (m) return <span key={j} title="Source: the tool data for this supplier/line" className="mx-0.5 rounded bg-slate-200 px-1 text-xs text-slate-700">{supplierName(view, m[1]).split(" ")[0]}{m[2] ? `·${m[2]}` : ""}</span>;
+          if (/^\[S:[^\]]+\]$/.test(p)) return <Source key={j} token={p} data={data} onOpen={onOpen} />;
           return <span key={j}>{p}</span>;
         });
         if (/^#+\s/.test(para)) return <p key={i} className="font-semibold">{para.replace(/^#+\s/, "")}</p>;
@@ -113,8 +152,10 @@ function ArtifactView({ a }: { a: Artifact }) {
 }
 
 function Analyst() {
-  const { api } = useWorkspace();
+  const { api, view, role } = useWorkspace();
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [open, setOpen] = useState<{ s: string; l: string } | null>(null);
+  const openCell: Cell | null = open ? (view!.computed.lines.find((r) => r.line.id === open.l)?.cells[open.s] ?? null) : null;
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -154,7 +195,7 @@ function Analyst() {
             <div key={i} className="ml-auto max-w-[85%] rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">{m.text}</div>
           ) : (
             <Card key={i} className="space-y-3 p-4">
-              <RichText text={m.text} />
+              <RichText text={m.text} onOpen={(s, l) => setOpen({ s, l })} />
               {m.artifacts?.filter((a) => a.kind !== "scenario").map((a, j) => <ArtifactView key={j} a={a} />)}
               {m.toolCalls && m.toolCalls.length > 0 && (
                 <details className="text-xs text-slate-600">
@@ -172,6 +213,7 @@ function Analyst() {
         {busy && <p className="text-sm text-slate-600" aria-live="polite">Analyst is working… (calls tools, usually 15–60 s)</p>}
         <div ref={end} />
       </div>
+      {openCell && <CellDrawer key={openCell.supplierId + openCell.rfqLineId + role} cell={openCell} onClose={() => setOpen(null)} />}
       <form className="sticky bottom-0 mt-4 flex gap-2 bg-slate-50 py-3" onSubmit={(e) => (e.preventDefault(), ask(q))}>
         <label htmlFor="ask" className="sr-only">Question</label>
         <input id="ask" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about prices, suppliers, scenarios…" className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm" disabled={busy} />

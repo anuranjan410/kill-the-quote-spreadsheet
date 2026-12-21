@@ -165,8 +165,17 @@ function Questionnaire() {
   const sups = view!.computed.suppliers;
   const questions = view!.rfq.questions;
   const failing = sups.filter((s) => s.qualification.status !== "PASS").length;
+  // Analyst source links arrive as /compare#q-Q3: open the questionnaire and bring that question into view.
+  const [linked, setLinked] = useState<string | null>(null);
+  useEffect(() => {
+    const id = /^#q-(Q\d+)$/.exec(window.location.hash)?.[1] ?? null;
+    if (!id) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLinked(id);
+    requestAnimationFrame(() => document.getElementById(`q-${id}`)?.scrollIntoView({ block: "center" }));
+  }, []);
   return (
-    <details className="mb-3 rounded-lg border border-slate-200 bg-white" open={failing > 0}>
+    <details className="mb-3 rounded-lg border border-slate-200 bg-white" open={failing > 0 || !!linked}>
       <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
         Questionnaire and eligibility ({sups.filter((s) => s.qualification.status === "PASS").length} of {sups.length} suppliers passed every mandatory question)
       </summary>
@@ -182,7 +191,7 @@ function Questionnaire() {
           </thead>
           <tbody>
             {questions.map((q) => (
-              <tr key={q.id} className="border-t border-slate-100">
+              <tr key={q.id} id={`q-${q.id}`} className={cx("border-t border-slate-100", linked === q.id && "bg-yellow-50")}>
                 <th scope="row" className="px-3 py-1.5 text-left align-top font-normal">
                   <span className="font-medium">{q.id}</span> {q.text}
                   {q.mandatory && <div className="text-xs text-slate-600">Mandatory{q.ruleText ? `: ${q.ruleText}` : ""}</div>}
