@@ -19,6 +19,9 @@ export function numbersIn(text: string): number[] {
   return out;
 }
 
+/** How many units (lines, paragraphs, pages) either side of the cited one still count as "the same place". */
+const NEAR = 2;
+
 function sameLocator(a: string, b: string) {
   return a.replace(/\s+/g, "").toLowerCase() === b.replace(/\s+/g, "").toLowerCase();
 }
@@ -57,17 +60,34 @@ export function verifyQuote(parsed: ParsedDocument, locator: string, quote: stri
     if (hit) return { status: "relocated", locator: hit.locator };
   }
 
-  // 3. Anywhere in the document
-  const anywhere = parsed.units.find((u) => contains(u.text) && containsNumber(u.text));
-  if (anywhere) return { status: parsed.format === "pdf" && sameLocator(anywhere.locator, locator) ? "matched" : "relocated", locator: anywhere.locator };
+  // 3. Near the cited place (a paragraph or line or two away): the AI was slightly off, the value is real.
+  const at = parsed.units.findIndex((u) => sameLocator(u.locator, locator));
+  if (at >= 0) {
+    const near = parsed.units.slice(Math.max(0, at - NEAR), at + NEAR + 1).find((u) => contains(u.text) && containsNumber(u.text));
+    if (near) return { status: "relocated", locator: near.locator };
+  }
 
   if (parsed.format === "pdf") {
     // PDF text layers often reorder table text; fall back to a looser token check on the cited page.
     const page = parsed.units.find((u) => sameLocator(u.locator, locator));
     if (page && containsNumber(page.text) && q.split(" ").filter((w) => w.length > 2).every((w) => norm(page.text).includes(w))) return { status: "matched", locator };
-    return { status: "pdf_unverified", locator };
   }
-  return { status: "not_found", locator };
+
+  // 4. Only somewhere else in the document. Common numbers (12, 42, 100) appear in many places, so this
+  // is shown as weaker evidence: the buyer is asked to look, it never counts as confirmed.
+  const anywhere = parsed.units.find((u) => contains(u.text) && containsNumber(u.text));
+  if (anywhere) return { status: "elsewhere", locator: anywhere.locator };
+
+  return { status: parsed.format === "pdf" ? "pdf_unverified" : "not_found", locator };
+}
+
+function moqInSource(parsed: ParsedDocument, locator: string, moq: number): boolean {
+  const has = (t: string) => numbersIn(t).some((n) => Math.abs(n - moq) < 1e-6);
+  const r = rowOf(locator);
+  if (r) return parsed.units.some((u) => { const ur = rowOf(u.locator); return ur && ur.sheet === r.sheet && ur.row === r.row && has(u.text); });
+  const at = parsed.units.findIndex((u) => sameLocator(u.locator, locator));
+  if (at < 0) return parsed.units.some((u) => has(u.text));
+  return parsed.units.slice(Math.max(0, at - NEAR), at + NEAR + 1).some((u) => has(u.text));
 }
 
 export interface VerifyInput {
@@ -107,6 +127,8 @@ export function buildExtraction(raw: ModelExtractionT, parsed: ParsedDocument, i
     }
     const evidence = ev(l.locator, l.quote, l.price);
     if (l.price !== null && evidence.status === "not_found") flags.push("evidence_not_found");
+    // The MOQ must be written in the same spreadsheet row, or the same line/paragraph as the price.
+    if (l.moq && l.moq > 0 && parsed.format !== "image" && !moqInSource(parsed, evidence.locator, l.moq)) flags.push("moq_not_in_source");
 
     // Formula check: any formula mismatch on the same spreadsheet row as the evidence.
     let formulaCheck: ExtractedLine["formulaCheck"] = null;
@@ -179,7 +201,7 @@ export function buildExtraction(raw: ModelExtractionT, parsed: ParsedDocument, i
           freight: t.freight,
           freightNote: t.freightNote,
           freightEvidence: t.freightLocator && t.freightQuote ? ev(t.freightLocator, t.freightQuote) : null,
-          discounts: t.discounts.map((d) => ({ pct: d.pct, condition: d.condition, evidence: ev(d.locator, d.quote) })),
+          discounts: t.discounts.map((d) => ({ pct: d.pct, condition: d.condition, evidence: ev(d.locator, d.quote, d.pct) })),
           paymentTermsDays: t.paymentTermsDays,
           validityDays: t.validityDays,
           leadTimeDays: t.leadTimeDays,

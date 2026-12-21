@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Card, PageTitle, Ready } from "@/components/ui";
+import { Button, Card, PageTitle, Ready } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { draftProblems, type RfqDraft } from "@/lib/copilot/validate";
 

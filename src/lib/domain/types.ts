@@ -13,7 +13,8 @@ export type FieldStatus =
   | "NOT_APPLICABLE";
 export type Comparability = "COMPARABLE" | "PARTIALLY_COMPARABLE" | "BLOCKED";
 export type Qualification = "PASS" | "FAIL" | "NEEDS_REVIEW" | "NOT_STATED";
-export type EvidenceStatus = "matched" | "relocated" | "not_found" | "image_read" | "pdf_unverified";
+/** elsewhere = the text was found, but only far from where the AI said: weaker evidence, needs a look. */
+export type EvidenceStatus = "matched" | "relocated" | "elsewhere" | "not_found" | "image_read" | "pdf_unverified";
 export type Confidence = "high" | "medium" | "low";
 
 export interface RfqLine {

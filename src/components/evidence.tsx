@@ -27,8 +27,9 @@ function loadPreview(id: string) {
 const EV_LABEL: Record<string, { tone: "green" | "amber" | "red" | "teal" | "grey"; text: string; help: string }> = {
   matched: { tone: "green", text: "evidence found at stated location", help: "Code found the quoted text exactly where the AI said it was." },
   relocated: { tone: "amber", text: "evidence found nearby", help: "Code found the quoted text, but not at the exact location the AI gave." },
+  elsewhere: { tone: "amber", text: "found elsewhere in the document", help: "Code found this text only far from where the AI said. Common numbers appear in many places, so check it belongs to this line." },
   not_found: { tone: "red", text: "evidence not found", help: "Code could not find the quoted text in the document. Treat the value as unverified." },
-  image_read: { tone: "teal", text: "read from photo", help: "Photos have no text layer, so this is the AI's reading. Check it against the image." },
+  image_read: { tone: "teal", text: "AI read only (photo)", help: "Photos have no text layer, so code cannot check this. It is the AI's reading only: compare it with the image." },
   pdf_unverified: { tone: "amber", text: "PDF text not checkable", help: "The PDF's text layer could not confirm the quote." },
 };
 

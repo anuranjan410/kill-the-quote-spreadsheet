@@ -207,6 +207,8 @@ const causeOf = (title: string) => title.replace(/^.*? · L\d+: /, "");
 const HINTS: [RegExp, string][] = [
   [/no buyer-approved FX rate/, "One decision unblocks all of these: the finance approver approves a USD rate (open any line, then Approve USD rate)."],
   [/Read from a photo/, "These prices were read from a photo. Open a line to check it against the image, then accept it or ask the supplier."],
+  [/away from where the AI said/, "The price text was found, but in a different part of the document. Open the line and check the highlighted text really belongs to it."],
+  [/not found next to the price/, "The minimum order the AI read is not written next to the price. Check the document before it blocks this line."],
 ];
 
 function groupByCause<T extends { title: string; rfqLineId?: string; severity: string }>(items: T[]) {

@@ -267,6 +267,8 @@ function buildCell(
       if (line_.evidence.status === "image_read") review.push("Read from a photo; not text-verifiable");
       if (line_.evidence.status === "not_found") review.push("Evidence quote not found in the source text");
       if (line_.evidence.status === "pdf_unverified") review.push("Evidence could not be matched to the PDF text layer");
+      if (line_.evidence.status === "elsewhere") review.push(`Price text found only at ${line_.evidence.locator}, away from where the AI said it was; check it is the right line`);
+      if (line_.flags?.includes("moq_not_in_source")) review.push(`Minimum order ${line_.moq?.toLocaleString("en-IN")} not found next to the price in the document`);
       if (line_.confidence !== "high") review.push(`Extraction confidence ${line_.confidence}${line_.notes ? ` (${line_.notes})` : ""}`);
     } else cell.buyerDecision = cell.buyerDecision ?? `Confirmed by ${accepted.by}`;
   }
