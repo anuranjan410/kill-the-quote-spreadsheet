@@ -32,6 +32,26 @@ function scenarioState(opts: { ecoCap: string; primeQualified?: boolean }) {
 }
 const only3 = { lines: ["L01", "L02", "L03"] };
 
+describe("what-if FX after a rate is approved", () => {
+  // MetroPack-like supplier quoting USD 0.12/pcs; finance approved ₹84.6.
+  function usdState() {
+    const docs = [doc("n", "northstar", "2026-12-11"), doc("m", "metropack", "2026-12-12")];
+    const xs = [
+      extraction("n", "northstar", [line("L01", 11)], passing("1,20,000 units")),
+      extraction("m", "metropack", [line("L01", 0.12, { currency: "USD" })], passing("1,20,000 units")),
+    ];
+    return compute(state(docs, xs, { fx: [{ currency: "USD", inrPerUnit: 84.6, source: "RBI ref 20 Dec", approvedBy: "Amit", at: "2026-12-20T10:00:00Z" }] }));
+  }
+  it("a what-if rate still changes USD prices, and is labelled hypothetical", () => {
+    const base = runScenario(usdState(), RFQ, { lines: ["L01"] });
+    expect(base.allocation[0].inrPerUnit).toBeCloseTo(0.12 * 84.6, 2);
+    expect(base.hypothetical).toBe(false);
+    const what = runScenario(usdState(), RFQ, { lines: ["L01"], hypotheticalUsdInr: 60 });
+    expect(what.allocation[0].inrPerUnit).toBeCloseTo(0.12 * 60, 2);
+    expect(what.hypothetical).toBe(true);
+  });
+});
+
 describe("award scenarios", () => {
   it("cheapest per line among qualified suppliers excludes the failed one", () => {
     const r = runScenario(scenarioState({ ecoCap: "60,000" }), RFQ, only3);

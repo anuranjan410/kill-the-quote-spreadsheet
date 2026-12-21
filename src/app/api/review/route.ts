@@ -1,7 +1,10 @@
 import { z } from "zod";
 import type { Override } from "@/lib/domain/types";
-import { updateMeta } from "@/lib/workspace/state";
-import { actorFrom, json, ledger, passcodeOk } from "@/lib/workspace/view";
+import { RFQ } from "@/lib/seed/rfq";
+import { getMeta, updateMeta } from "@/lib/workspace/state";
+import { actorFrom, approverPinRefusal, json, ledger, passcodeOk, staleWorkspace } from "@/lib/workspace/view";
+
+const VALUE_DECISIONS = new Set(["accept_value", "correct_value", "reject_value", "pick_formula_value", "confirm_historical", "set_weight", "accept_answer"]);
 
 const Basis = z.object({ per: z.number().positive(), unit: z.enum(["pcs", "sets", "rolls", "sheets", "kg", "bundle"]), bundleSize: z.number().positive().nullable().optional() });
 const Body = z.discriminatedUnion("kind", [
@@ -24,16 +27,47 @@ export async function POST(req: Request) {
   const { actor, role } = actorFrom(req);
   const b = parsed.data;
   const at = new Date().toISOString();
+  const stale = await staleWorkspace(req);
+  if (stale) return json({ error: stale }, 409);
+  const pin = approverPinRefusal(req, role);
+  if (pin) return pin;
+
+  // Segregation of duties: the finance approver approves rates and awards but does not edit supplier values.
+  if (VALUE_DECISIONS.has(b.kind) && role !== "buyer") return json({ error: "Only the buyer can change or confirm supplier values. The approver approves FX rates and awards." }, 403);
+
+  if (b.kind === "set_weight" || b.kind === "correct_value") {
+    const line = RFQ.lines.find((l) => l.id === b.rfqLineId);
+    if (!line) return json({ error: `Unknown RFQ line ${b.rfqLineId}` }, 400);
+    if (b.kind === "set_weight") {
+      const lo = Math.round(line.weightKgPerUnit * 0.2 * 1000) / 1000;
+      const hi = Math.round(line.weightKgPerUnit * 5 * 1000) / 1000;
+      if (b.weightKgPerUnit < lo || b.weightKgPerUnit > hi)
+        return json({ error: `Box weight must be between ${lo} kg and ${hi} kg for ${line.id} (spec weight ${line.weightKgPerUnit} kg). Check the unit: is it in grams?` }, 400);
+    } else if (!["kg", "bundle", line.uom].includes(b.basis.unit)) {
+      return json({ error: `${line.id} is bought in ${line.uom}. A price per ${b.basis.unit} can't be converted safely; enter it per ${line.uom}, per kg or per bundle.` }, 400);
+    }
+  }
 
   if (b.kind === "approve_fx") {
     // FX approval is a finance decision.
     if (role !== "approver") return json({ error: "Only the approver role can approve an FX rate." }, 403);
-    await updateMeta((m) => ({ ...m, fx: [...m.fx, { currency: b.currency, inrPerUnit: b.inrPerUnit, source: b.source, approvedBy: actor, at }] }));
+    // Idempotent: the same rate and source as the rate in force is not recorded twice (double click).
+    let dup = false;
+    await updateMeta((m) => {
+      const cur = [...m.fx].reverse().find((f) => f.currency === b.currency);
+      dup = !!cur && cur.inrPerUnit === b.inrPerUnit && cur.source === b.source;
+      return dup ? m : { ...m, fx: [...m.fx, { currency: b.currency, inrPerUnit: b.inrPerUnit, source: b.source, approvedBy: actor, at }] };
+    });
+    if (dup) return json({ ok: true, duplicate: true, message: "This rate is already approved." });
     await ledger({ actor, role, type: "fx_approved", subject: `fx:${b.currency}`, after: { inrPerUnit: b.inrPerUnit, source: b.source } });
     return json({ ok: true });
   }
   if (b.kind === "undo") {
     let removed: Override | undefined;
+    const meta = await getMeta();
+    const target = meta.overrides[b.index];
+    if (!target) return json({ error: "That decision no longer exists. Reload the page." }, 409);
+    if (role !== "buyer" && target.kind !== "accept_alternative") return json({ error: "Only the buyer can undo a decision on supplier values." }, 403);
     await updateMeta((m) => {
       removed = m.overrides[b.index];
       return { ...m, overrides: m.overrides.filter((_, i) => i !== b.index) };

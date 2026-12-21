@@ -42,7 +42,9 @@ export function verifyQuote(parsed: ParsedDocument, locator: string, quote: stri
 
   // 1. Exact locator
   const direct = parsed.units.filter((u) => sameLocator(u.locator, locator));
-  if (direct.some((u) => contains(u.text) && containsNumber(u.text + " " + quote))) return { status: "matched", locator };
+  // The number must appear in the SOURCE text. Never in the model's own quote, or a fabricated
+  // price wrapped around real cell text would pass.
+  if (direct.some((u) => contains(u.text) && containsNumber(u.text))) return { status: "matched", locator };
 
   // 2. Same spreadsheet row (model cited a neighbouring cell)
   const r = rowOf(locator);
@@ -56,7 +58,7 @@ export function verifyQuote(parsed: ParsedDocument, locator: string, quote: stri
   }
 
   // 3. Anywhere in the document
-  const anywhere = parsed.units.find((u) => contains(u.text) && containsNumber(u.text + " " + quote));
+  const anywhere = parsed.units.find((u) => contains(u.text) && containsNumber(u.text));
   if (anywhere) return { status: parsed.format === "pdf" && sameLocator(anywhere.locator, locator) ? "matched" : "relocated", locator: anywhere.locator };
 
   if (parsed.format === "pdf") {

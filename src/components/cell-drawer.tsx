@@ -26,10 +26,14 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
   }, []);
 
   useEffect(() => {
-    ref.current?.focus();
+    // Move focus into the dialog after the click/keypress that opened it has finished.
+    const raf = requestAnimationFrame(() => ref.current?.focus());
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", esc);
+    };
   }, [onClose]);
 
 
@@ -44,8 +48,21 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
       setErr((e as Error).message);
     }
   }
+  const open = (m: string | null) => {
+    setMode(m);
+    setNote(null);
+    setErr(null);
+  };
   const base = { supplierId: cell.supplierId, rfqLineId: cell.rfqLineId };
-  const myOverrides = view!.overrides.map((o, i) => ({ o, i })).filter(({ o }) => "supplierId" in o && o.supplierId === cell.supplierId && "rfqLineId" in o && o.rfqLineId === cell.rfqLineId);
+  // Decisions on this cell, plus box-weight decisions on this line (they change every per-kg price on it).
+  const myOverrides = view!.overrides
+    .map((o, i) => ({ o, i }))
+    .filter(({ o }) => ("supplierId" in o && o.supplierId === cell.supplierId && "rfqLineId" in o && o.rfqLineId === cell.rfqLineId) || (o.kind === "set_weight" && o.rfqLineId === cell.rfqLineId));
+  const notReadYet = !cell.raw && /still being processed/.test(cell.reasons[0] ?? "");
+  const canEditValues = role === "buyer";
+  // What the supplier actually wrote, even after a buyer correction replaced the number used.
+  const original = cell.history.filter((h) => !h.superseded).at(-1) ?? null;
+  const corrected = cell.buyerDecision?.startsWith("Corrected");
   const excIds = view!.computed.exceptions.filter((e) => e.supplierId === cell.supplierId && e.rfqLineId === cell.rfqLineId).map((e) => e.id);
 
   return (
@@ -75,7 +92,16 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
         <section className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-200 p-3 text-sm">
           <div>
             <p className="text-xs text-slate-600">Quoted (as written)</p>
-            <p className="font-medium">{cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "unreadable"} ${cell.raw.basis}` : "Not quoted"}</p>
+            <p className="font-medium">
+              {notReadYet
+                ? "Not read yet"
+                : corrected && original
+                  ? `${original.currency ?? ""} ${original.price ?? "unreadable"} ${original.basis}`
+                  : cell.raw
+                    ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "unreadable"} ${cell.raw.basis}`
+                    : "Not quoted"}
+            </p>
+            {corrected && cell.raw && <p className="text-xs text-blue-800">Buyer correction used: {cell.raw.currency} {cell.raw.price} {cell.raw.basis}</p>}
           </div>
           <div>
             <p className="text-xs text-slate-600">Comparable price</p>
@@ -84,7 +110,6 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
           <div className="col-span-2 flex flex-wrap gap-1.5">
             <Badge tone={compTone(cell.comparability)}>{cell.comparability.replace("_", " ").toLowerCase()}</Badge>
             <Badge>{cell.status.replace("_", " ").toLowerCase()}</Badge>
-            {cell.confidence && <Badge>AI confidence: {cell.confidence}</Badge>}
             {cell.buyerDecision && <Badge tone="blue">{cell.buyerDecision}</Badge>}
           </div>
           {cell.formula && (
@@ -117,33 +142,49 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
           </p>
         )}
 
-        {/* Actions */}
+        {cell.evidence && (
+          <section className="mt-5">
+            <h3 className="mb-2 text-sm font-semibold">Source evidence</h3>
+            <EvidenceViewer key={cell.evidence.docId} ev={cell.evidence} />
+          </section>
+        )}
+
+        {/* Actions: after the evidence, so the buyer sees the source before deciding. */}
         <section className="mt-4">
           <h3 className="mb-2 text-sm font-semibold">Decide</h3>
+          {notReadYet ? (
+            <p className="text-sm text-slate-700">This supplier&apos;s documents have not been read yet. Go to the Inbox and press Process all.</p>
+          ) : (
+          <>
+          {!canEditValues && <p className="mb-2 text-xs text-slate-700">You are acting as the finance approver. Only the buyer changes or confirms supplier values; you approve the USD rate and awards.</p>}
           <div className="flex flex-wrap gap-2">
-            {cell.actions.includes("pick_formula_value") && cell.formulaCheck && (
+            {canEditValues && cell.actions.includes("pick_formula_value") && cell.formulaCheck && (
               <>
                 <Button small onClick={() => send({ kind: "pick_formula_value", ...base, choice: "computed", reason: "Formula result is the intended price" })}>Use formula result ({cell.formulaCheck.computed})</Button>
                 <Button small onClick={() => send({ kind: "pick_formula_value", ...base, choice: "cached", reason: "Shown value is the intended price" })}>Use shown value ({cell.formulaCheck.cached})</Button>
               </>
             )}
-            {cell.actions.includes("accept_value") && <Button small onClick={() => send({ kind: "accept_value", ...base, reason: "Checked against source" })}>Accept value</Button>}
-            {cell.actions.includes("confirm_historical") && <Button small onClick={() => send({ kind: "confirm_historical", ...base, reason: "Confirmed against last year's contract" })}>Confirm last year&apos;s rate</Button>}
-            {cell.actions.includes("correct_value") && <Button small onClick={() => setMode("correct")}>Correct value…</Button>}
-            {cell.actions.includes("reject_value") && <Button small onClick={() => setMode("reject")}>Reject…</Button>}
-            {cell.actions.includes("set_weight") && <Button small onClick={() => setMode("weight")}>Set box weight…</Button>}
+            {canEditValues && cell.actions.includes("accept_value") && <Button small onClick={() => open("accept")}>Accept value…</Button>}
+            {canEditValues && cell.actions.includes("confirm_historical") && <Button small onClick={() => send({ kind: "confirm_historical", ...base, reason: "Confirmed against last year's contract" })}>Confirm last year&apos;s rate</Button>}
+            {canEditValues && cell.actions.includes("correct_value") && <Button small onClick={() => open("correct")}>Correct value…</Button>}
+            {canEditValues && cell.actions.includes("reject_value") && <Button small onClick={() => open("reject")}>Reject…</Button>}
+            {canEditValues && cell.actions.includes("set_weight") && <Button small onClick={() => open("weight")}>Set box weight…</Button>}
             {cell.actions.includes("approve_fx") && (
-              <Button small disabled={role !== "approver"} title={role !== "approver" ? "Switch to the Finance approver role" : undefined} onClick={() => setMode("fx")}>
+              <Button small disabled={role !== "approver"} onClick={() => open("fx")}>
                 Approve USD rate…
               </Button>
             )}
-            {(cell.actions.includes("accept_alternative") || alt) && <Button small onClick={() => setMode("alt")}>Accept alternative spec…</Button>}
-            {excIds.length > 0 && (
+            {(cell.actions.includes("accept_alternative") || alt) && <Button small onClick={() => open("alt")}>Accept alternative spec…</Button>}
+            {canEditValues && excIds.length > 0 && (
               <Button small kind="primary" onClick={() => send({ supplierId: cell.supplierId, exceptionIds: excIds }, "/api/clarify")}>
                 Draft question to supplier
               </Button>
             )}
           </div>
+          {cell.actions.includes("approve_fx") && role !== "approver" && <p className="mt-1 text-xs text-slate-700">Approving a USD rate is a finance decision: switch &ldquo;Acting as&rdquo; to the finance approver.</p>}
+          </>
+          )}
+          {mode === "accept" && <ReasonForm label="What did you check? (for example: matches the source; confirmed by phone)" onSubmit={(reason) => send({ kind: "accept_value", ...base, reason })} />}
           {mode === "correct" && <CorrectForm onSubmit={(v) => send({ kind: "correct_value", ...base, ...v })} uom={line.uom} />}
           {mode === "reject" && <ReasonForm label="Why reject this value?" onSubmit={(reason) => send({ kind: "reject_value", ...base, reason })} />}
           {mode === "alt" && <ReasonForm label="Who in Quality approved the alternative, and why?" placeholder="e.g. Meera (Quality) approved 5-ply after BCT test" onSubmit={(reason) => send({ kind: "accept_alternative", ...base, reason })} />}
@@ -167,13 +208,6 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
             </div>
           )}
         </section>
-
-        {cell.evidence && (
-          <section className="mt-5">
-            <h3 className="mb-2 text-sm font-semibold">Source evidence</h3>
-            <EvidenceViewer key={cell.evidence.docId} ev={cell.evidence} />
-          </section>
-        )}
 
         {alt && (
           <section className="mt-5 rounded-lg border border-teal-200 bg-teal-50 p-3">
@@ -208,9 +242,9 @@ const num = (s: string) => (/^\s*\d+(\.\d+)?\s*$/.test(s) ? parseFloat(s) : NaN)
 function Problems({ list, show }: { list: string[]; show: boolean }) {
   if (!show || !list.length) return null;
   return (
-    <ul role="alert" className="col-span-full mt-1 list-disc pl-5 text-xs text-rose-700">
-      {list.map((p) => <li key={p}>{p}</li>)}
-    </ul>
+    <div role="alert" className="col-span-full mt-1 text-xs text-rose-700">
+      <ul className="list-disc pl-5">{list.map((p) => <li key={p}>{p}</li>)}</ul>
+    </div>
   );
 }
 
@@ -232,7 +266,7 @@ function CorrectForm({ onSubmit, uom }: { onSubmit: (v: Record<string, unknown>)
   const [price, setPrice] = useState("");
   const [cur, setCur] = useState("INR");
   const [per, setPer] = useState("1");
-  const [unit, setUnit] = useState(uom === "sets" ? "sets" : uom === "rolls" ? "rolls" : uom === "sheets" ? "sheets" : "pcs");
+  const [unit, setUnit] = useState(uom);
   const [bundle, setBundle] = useState("");
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
@@ -259,7 +293,7 @@ function CorrectForm({ onSubmit, uom }: { onSubmit: (v: Record<string, unknown>)
       <label className="flex flex-col">Price<input className={field} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} autoFocus /></label>
       <label className="flex flex-col">Currency<select className={field} value={cur} onChange={(e) => setCur(e.target.value)}><option>INR</option><option>USD</option></select></label>
       <label className="flex flex-col">Per<input className={field} inputMode="numeric" value={per} onChange={(e) => setPer(e.target.value)} /></label>
-      <label className="flex flex-col">Unit<select className={field} value={unit} onChange={(e) => setUnit(e.target.value)}>{["pcs", "sets", "rolls", "sheets", "kg", "bundle"].map((u) => <option key={u}>{u}</option>)}</select></label>
+      <label className="flex flex-col">Unit<select className={field} value={unit} onChange={(e) => setUnit(e.target.value)}>{[uom, "kg", "bundle"].map((u) => <option key={u}>{u}</option>)}</select></label>
       {unit === "bundle" && <label className="flex flex-col">Pieces per bundle<input className={field} inputMode="numeric" value={bundle} onChange={(e) => setBundle(e.target.value)} /></label>}
       <label className="col-span-2 flex flex-col sm:col-span-3">Reason (e.g. supplier confirmed by email)<input className={field} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
       <div className="col-span-2 sm:col-span-3"><Button type="submit" kind="primary" small>Save correction</Button></div>

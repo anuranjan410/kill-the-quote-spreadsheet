@@ -42,9 +42,52 @@ describe("role separation", () => {
     const r = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 84.6, source: "RBI ref" }, APPROVER));
     expect(r.status).toBe(200);
   });
+  it("approving the same rate twice (double click) records it once", async () => {
+    const r = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 84.6, source: "RBI ref" }, APPROVER));
+    expect((await r.json()).duplicate).toBe(true);
+    const { getMeta } = await import("@/lib/workspace/state");
+    expect((await getMeta()).fx).toHaveLength(1);
+  });
+  it("when an approver PIN is configured, finance actions need it", async () => {
+    process.env.APPROVER_PASSCODE = "4321";
+    try {
+      const no = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 85, source: "RBI ref 2" }, APPROVER));
+      expect(no.status).toBe(401);
+      expect((await no.json()).needApproverPin).toBe(true);
+      const yes = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 84.6, source: "RBI ref" }, APPROVER, { "x-approver-passcode": "4321" }));
+      expect(yes.status).toBe(200);
+    } finally {
+      delete process.env.APPROVER_PASSCODE;
+    }
+  });
   it("an alternative spec needs a named Quality sign-off", async () => {
     const r = await review(req({ kind: "accept_alternative", supplierId: "ecoboard", rfqLineId: "L30", reason: "cheaper" }, BUYER));
     expect(r.status).toBe(400);
+  });
+});
+
+describe("value decisions and input limits", () => {
+  it("the finance approver cannot correct a supplier price", async () => {
+    const r = await review(req({ kind: "correct_value", supplierId: "zenith", rfqLineId: "L01", price: 1, currency: "INR", basis: { per: 1, unit: "pcs" }, reason: "approver tweak" }, APPROVER));
+    expect(r.status).toBe(403);
+  });
+  it("a box weight far from the spec weight is refused", async () => {
+    const r = await review(req({ kind: "set_weight", rfqLineId: "L03", weightKgPerUnit: 0.000001, reason: "ok reason" }, BUYER));
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(await r.json())).toMatch(/between/);
+  });
+  it("a price per sheets on a pcs line is refused", async () => {
+    const r = await review(req({ kind: "correct_value", supplierId: "northstar", rfqLineId: "L05", price: 43, currency: "INR", basis: { per: 1, unit: "sheets" }, reason: "per sheet" }, BUYER));
+    expect(r.status).toBe(400);
+  });
+  it("a write from a tab opened before a reset is refused", async () => {
+    const r = await review(req({ kind: "reject_value", supplierId: "ecoboard", rfqLineId: "L01", reason: "old tab" }, BUYER, { "x-workspace": "1999-01-01T00:00:00.000Z" }));
+    expect(r.status).toBe(409);
+    expect(JSON.stringify(await r.json())).toMatch(/reset/);
+  });
+  it("undo of a decision that does not exist is refused, not silently ok", async () => {
+    const r = await review(req({ kind: "undo", index: 9999 }, BUYER));
+    expect(r.status).toBe(409);
   });
 });
 
@@ -79,6 +122,12 @@ describe("award gate", () => {
     if (r.status !== 200) throw new Error(JSON.stringify(await r.json()));
     id = (await r.json()).award.id;
   });
+  it("a second identical submission (double click) does not file a second award", async () => {
+    const r = await award(req({ action: "submit", params, note: "base case", exclusionsAcknowledged: true }, BUYER));
+    const body = await r.json();
+    expect(body.duplicate).toBe(true);
+    expect(body.award.id).toBe(id);
+  });
   it("a buyer cannot approve an award", async () => {
     const r = await award(req({ action: "decide", id, decision: "APPROVED", comment: "ok by me" }, BUYER));
     expect(r.status).toBe(403);
@@ -93,6 +142,22 @@ describe("award gate", () => {
     const r = await award(req({ action: "decide", id, decision: "APPROVED", comment: "looks fine" }, APPROVER));
     expect(r.status).toBe(409);
     expect((await r.json()).stale).toBe(true);
+  });
+  it("a stale pending award can still be rejected (so it does not pile up)", async () => {
+    const r = await award(req({ action: "decide", id, decision: "REJECTED", comment: "stale, resubmit" }, APPROVER));
+    expect(r.status).toBe(200);
+  });
+  it("an approved award is reported as changed once its inputs change", async () => {
+    const { getView } = await import("@/lib/workspace/view");
+    const { awardDrift } = await import("@/lib/award/drift");
+    const ok = await award(req({ action: "submit", params, note: "second try", exclusionsAcknowledged: true }, BUYER));
+    const a2 = (await ok.json()).award;
+    expect((await award(req({ action: "decide", id: a2.id, decision: "APPROVED", comment: "approved" }, APPROVER))).status).toBe(200);
+    let v = await getView();
+    expect(awardDrift(v.state.awards.find((a) => a.id === a2.id)!, v.computed)).toBeNull();
+    await review(req({ kind: "reject_value", supplierId: "zenith", rfqLineId: "L02", reason: "changed after approval" }, BUYER));
+    v = await getView();
+    expect(awardDrift(v.state.awards.find((a) => a.id === a2.id)!, v.computed)).toMatch(/changed after/i);
   });
 });
 

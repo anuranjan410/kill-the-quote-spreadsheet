@@ -1,5 +1,22 @@
 import type { Certificate, Evidence, ExtractedAnswer, ExtractedLine, ExtractedTerms, Extraction, SourceDocument } from "../domain/types";
 
+// Buyer-facing names for term fields. Evidence and free-text notes are not reported as "changes".
+const TERM_LABEL: Partial<Record<keyof ExtractedTerms, string>> = {
+  freight: "Freight",
+  discounts: "Discount",
+  paymentTermsDays: "Payment terms",
+  validityDays: "Quote validity",
+  leadTimeDays: "Lead time",
+  gstNote: "GST",
+};
+const FREIGHT_TEXT: Record<string, string> = { included: "included", extra_actuals: "extra at actuals", extra_fixed: "extra, fixed", not_stated: "not stated" };
+function termText(k: keyof ExtractedTerms, v: unknown): string {
+  if (k === "freight") return `"${FREIGHT_TEXT[String(v)] ?? String(v)}"`;
+  if (k === "paymentTermsDays" || k === "validityDays" || k === "leadTimeDays") return `${v} days`;
+  if (k === "discounts") return (v as { pct: number; condition: string | null }[]).map((d) => `${d.pct}%${d.condition ? ` if ${d.condition}` : ""}`).join(", ") || "none";
+  return `"${String(v)}"`;
+}
+
 /** A submission unit = an email/file plus its attachments, received together. */
 export interface Unit {
   id: string;
@@ -179,7 +196,8 @@ export function mergeSupplier(docs: SourceDocument[], extractions: Record<string
             if (empty) return;
             const prev = t[k];
             const prevEmpty = prev === null || prev === "not_stated" || (Array.isArray(prev) && prev.length === 0);
-            if (!prevEmpty && JSON.stringify(prev) !== JSON.stringify(v)) termsNotes.push(`${k} changed from ${JSON.stringify(prev)} (${termsSource}) to ${JSON.stringify(v)} (${filename}) without a supersession statement.`);
+            if (!prevEmpty && JSON.stringify(prev) !== JSON.stringify(v) && TERM_LABEL[k])
+              termsNotes.push(`${TERM_LABEL[k]} changed from ${termText(k, prev)} (${termsSource}) to ${termText(k, v)} (${filename}). The later document's value is used.`);
             (merged as unknown as Record<string, unknown>)[k] = v;
           });
           terms = merged;

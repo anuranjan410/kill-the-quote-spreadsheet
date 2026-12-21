@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ROLE_LOOK, workFor } from "./my-work";
 import { useWorkspace, type Role } from "./workspace";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -73,12 +74,15 @@ const NAV = [
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { view, role, setRole, error } = useWorkspace();
-  const blocking = view?.computed.exceptions.filter((e) => e.severity === "blocking").length ?? 0;
+  const { view, role, setRole, error, actor } = useWorkspace();
+  // The badge counts what THIS role has to act on, so it differs for buyer and finance.
+  const blocking = view ? workFor(role, view.computed, view.awards, actor).items.filter((i) => i.tone === "red").length : 0;
+  const look = ROLE_LOOK[role];
   return (
     <div className="min-h-full bg-slate-50 text-slate-900">
       <div className="bg-amber-100 px-4 py-1 text-center text-xs text-amber-900">Prototype · all companies, suppliers and prices are synthetic · emails are not sent (outbox stub)</div>
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className={cx("h-1", look.band)} aria-hidden="true" />
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
           <Link href="/" className="font-semibold tracking-tight">Quote Desk</Link>
           <nav aria-label="Main" className="flex flex-wrap gap-1">
@@ -87,14 +91,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
               return (
                 <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className={cx("rounded-md px-2.5 py-1 text-sm", active ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100")}>
                   {n.label}
-                  {n.href === "/exceptions" && blocking > 0 && <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 text-xs text-white">{blocking}</span>}
+                  {n.href === "/" && blocking > 0 && <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 text-xs text-white" title="Items that need you">{blocking}</span>}
                 </Link>
               );
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2 text-sm">
-            <label htmlFor="role" className="text-slate-600">Acting as</label>
-            <select id="role" value={role} onChange={(e) => setRole(e.target.value as Role)} className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm">
+            <label htmlFor="role" className="text-slate-600">Acting as (demo)</label>
+            <select id="role" value={role} onChange={(e) => setRole(e.target.value as Role)} className={cx("rounded-md px-2 py-1 text-sm font-medium ring-1", look.chip)}>
               <option value="buyer">Priya · Category buyer</option>
               <option value="approver">Amit · Finance approver</option>
             </select>

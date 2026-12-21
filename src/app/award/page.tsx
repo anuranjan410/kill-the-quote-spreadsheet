@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { awardDrift } from "@/lib/award/drift";
 import type { ScenarioParams, ScenarioResult } from "@/lib/award/scenarios";
 import { Badge, Button, Card, PageTitle, qualTone, Ready } from "@/components/ui";
 import { inr, inrBig, supplierName, useWorkspace, when } from "@/components/workspace";
@@ -146,11 +147,24 @@ function Award() {
                   ))}
                 </div>
                 <div className="mt-3 text-sm text-slate-700">
-                  <p className="font-medium">Compared with</p>
+                  <p className="font-medium">
+                    Compared with <span className="font-normal text-slate-600">(this scenario uses {r.supplierTotals.length} supplier{r.supplierTotals.length === 1 ? "" : "s"} for {r.allocation.length} lines)</span>
+                  </p>
                   <ul className="list-disc pl-5">
-                    {r.baselines.bestSingleSupplier && <li>Best single supplier: {name(r.baselines.bestSingleSupplier.supplierId)} {inrBig(r.baselines.bestSingleSupplier.total)} ({r.baselines.bestSingleSupplier.linesCovered} lines)</li>}
+                    {r.baselines.bestSingleSupplier && (
+                      <li>
+                        Best single supplier: {name(r.baselines.bestSingleSupplier.supplierId)} {inrBig(r.baselines.bestSingleSupplier.total)} ({r.baselines.bestSingleSupplier.linesCovered} lines)
+                        {r.baselines.bestSingleSupplier.linesCovered === r.allocation.length && <Delta a={r.total} b={r.baselines.bestSingleSupplier.total} />}
+                      </li>
+                    )}
                     {r.baselines.cheapestPerLineNoCapacity !== null && <li>Cheapest per line ignoring capacity: {inrBig(r.baselines.cheapestPerLineNoCapacity)}</li>}
-                    {r.baselines.lastYearRatesOnAwardedLines && <li>Last year&apos;s contract rates on the same lines ({r.baselines.lastYearRatesOnAwardedLines.contractRef}): {inrBig(r.baselines.lastYearRatesOnAwardedLines.total)} over {r.baselines.lastYearRatesOnAwardedLines.lines} lines</li>}
+                    {r.baselines.lastYearRatesOnAwardedLines && (
+                      <li>
+                        Last year&apos;s contract rates on the same lines ({r.baselines.lastYearRatesOnAwardedLines.contractRef}): {inrBig(r.baselines.lastYearRatesOnAwardedLines.total)} over {r.baselines.lastYearRatesOnAwardedLines.lines} lines
+                        {r.baselines.lastYearRatesOnAwardedLines.lines === r.allocation.length && <Delta a={r.total} b={r.baselines.lastYearRatesOnAwardedLines.total} />}
+                        <div className="text-xs text-slate-600">An expired contract with no paper-price adjustment: a reference point, not a savings claim.</div>
+                      </li>
+                    )}
                   </ul>
                 </div>
                 {(r.excludedSuppliers.length > 0 || r.unawardable.length > 0 || r.capacityMoves.length > 0 || r.notes.length > 0 || r.infeasible.length > 0) && (
@@ -187,7 +201,7 @@ function Award() {
 
               <Card className="p-4">
                 <h2 className="font-semibold">Submit for approval</h2>
-                <p className="text-sm text-slate-600">Submitted as {actor}. A Finance approver must approve. If any data changes after submission, the award is marked stale and can&apos;t be approved.</p>
+                <p className="text-sm text-slate-600">{role === "buyer" ? `You submit as ${actor}.` : "The buyer submits; you approve below."} A Finance approver must approve. If any data changes after submission, the award is marked stale and can&apos;t be approved.</p>
                 {r.unawardable.length > 0 && (
                   <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I acknowledge {r.unawardable.length} line(s) are excluded from this award</label>
                 )}
@@ -213,22 +227,40 @@ function Award() {
               <h2 className="font-semibold">Submitted awards</h2>
               <ul className="mt-2 space-y-3">
                 {[...view!.awards].reverse().map((a) => {
-                  const stale = a.status === "PENDING_APPROVAL" && a.inputHash !== inputHash;
+                  const drift = a.status === "REJECTED" ? null : awardDrift(a, view!.computed);
+                  const stale = a.status === "PENDING_APPROVAL" && !!drift;
+                  const pending = a.status === "PENDING_APPROVAL";
+                  const openBlocking = view!.computed.exceptions.filter((e) => e.severity === "blocking" && a.allocation.some((al) => al.rfqLineId === e.rfqLineId && al.supplierId === e.supplierId)).length;
+                  const short = comment[a.id] === undefined || comment[a.id].trim().length < 3;
                   return (
                     <li key={a.id} className="rounded-md border border-slate-200 p-3 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
                         <b className="tabular">{inrBig(a.total)}</b>
                         <Badge tone={a.status === "APPROVED" ? "green" : a.status === "REJECTED" ? "red" : "amber"}>{a.status.replace("_", " ")}</Badge>
                         {stale && <Badge tone="red" title="Data changed after submission">STALE</Badge>}
-                        <span className="text-slate-600">{a.allocation.length} lines · {a.excluded.length} excluded · by {a.submittedBy} · {when(a.submittedAt)}</span>
+                        {a.status === "APPROVED" && drift && <Badge tone="red">DATA CHANGED SINCE APPROVAL</Badge>}
+                        <span className="text-slate-600">{a.id} · {a.allocation.length} lines · {a.excluded.length} excluded · by {a.submittedBy} · {when(a.submittedAt)}</span>
                       </div>
                       <p className="mt-1 text-slate-700">“{a.note}”</p>
+                      {drift && <p role="status" className="mt-1 rounded-md bg-rose-50 px-2 py-1 text-rose-800">{drift}{a.status === "APPROVED" ? " The approval stays on record, but this number no longer matches the data: the buyer should resubmit before raising a PO." : " It can be rejected, not approved. The buyer re-runs the scenario and resubmits."}</p>}
                       {a.decidedBy && <p className="text-slate-600">{a.status.toLowerCase()} by {a.decidedBy} · {when(a.decidedAt)} · “{a.comment}”</p>}
-                      {a.status === "PENDING_APPROVAL" && role === "approver" && (
+                      <details className="mt-2" open={pending && role === "approver"}>
+                        <summary className="cursor-pointer text-slate-700">What was submitted: {a.allocation.length} lines{a.excluded.length ? `, ${a.excluded.length} excluded` : ""}{openBlocking ? ` · ${openBlocking} blocking issue(s) open on awarded lines` : ""}</summary>
+                        <table className="mt-1 w-full text-xs">
+                          <thead className="text-left text-slate-600"><tr><th className="py-1 pr-2">Line</th><th className="pr-2">Supplier</th><th className="pr-2 text-right">₹ / unit</th><th className="text-right">Value</th></tr></thead>
+                          <tbody>
+                            {a.allocation.map((al) => (
+                              <tr key={al.rfqLineId} className="border-t border-slate-100"><td className="py-0.5 pr-2">{al.rfqLineId}</td><td className="pr-2">{name(al.supplierId)}</td><td className="pr-2 text-right tabular">{inr(al.inrPerUnit)}</td><td className="text-right tabular">{inr(al.value, 0)}</td></tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {a.excluded.length > 0 && <ul className="mt-1 text-xs text-rose-800">{a.excluded.map((x) => <li key={x.rfqLineId}>⛔ {x.rfqLineId} excluded: {x.reason}</li>)}</ul>}
+                      </details>
+                      {pending && role === "approver" && (
                         <div className="mt-2 flex flex-wrap gap-2">
-                          <input aria-label="Approval comment" value={comment[a.id] ?? ""} onChange={(e) => setComment({ ...comment, [a.id]: e.target.value })} placeholder="Comment" className="flex-1 rounded-md border border-slate-300 px-2 py-1" />
-                          <Button kind="primary" disabled={(comment[a.id] ?? "").trim().length < 3} onClick={() => decide(a.id, "APPROVED")}>Approve</Button>
-                          <Button kind="danger" disabled={(comment[a.id] ?? "").trim().length < 3} onClick={() => decide(a.id, "REJECTED")}>Reject</Button>
+                          <input aria-label="Approval comment" value={comment[a.id] ?? ""} onChange={(e) => setComment({ ...comment, [a.id]: e.target.value })} placeholder="Comment (required)" className="flex-1 rounded-md border border-slate-300 px-2 py-1" />
+                          <Button kind="primary" disabled={short || stale} title={stale ? "Stale: data changed after submission" : undefined} onClick={() => decide(a.id, "APPROVED")}>Approve</Button>
+                          <Button kind="danger" disabled={short} onClick={() => decide(a.id, "REJECTED")}>Reject</Button>
                         </div>
                       )}
                       {a.status === "PENDING_APPROVAL" && role !== "approver" && <p className="mt-1 text-xs text-slate-600">Switch to &quot;Amit · Finance approver&quot; (top right) to decide.</p>}
@@ -241,6 +273,19 @@ function Award() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** "₹2.1 lakh (2.1%) lower" — only shown when both totals cover the same lines. */
+function Delta({ a, b }: { a: number; b: number }) {
+  if (!b) return null;
+  const d = a - b;
+  const pct = Math.abs((d / b) * 100).toFixed(1);
+  if (Math.abs(d) < 1) return <span className="ml-1 text-slate-700">· same total</span>;
+  return (
+    <span className={d < 0 ? "ml-1 font-medium text-emerald-800" : "ml-1 font-medium text-rose-800"}>
+      · this scenario is {inrBig(Math.abs(d))} ({pct}%) {d < 0 ? "lower" : "higher"}
+    </span>
   );
 }
 

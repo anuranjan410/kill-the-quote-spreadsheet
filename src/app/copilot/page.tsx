@@ -153,11 +153,37 @@ function Copilot() {
           <div className="grid gap-4 md:grid-cols-2">
             <Card className="p-4">
               <h2 className="font-semibold">Supplier questionnaire</h2>
-              <ul className="mt-2 space-y-1.5 text-sm">{draft.questions.map((q) => <li key={q.id}><b>{q.id}</b> {q.text} {q.mandatory && <Badge tone="red">mandatory</Badge>}<div className="text-xs text-slate-600">Pass rule: {q.rule || "—"}</div></li>)}</ul>
+              <p className="mt-1 text-xs text-slate-600">A mandatory question excludes any supplier that fails it. Untick anything you did not ask for.</p>
+              <ul className="mt-2 space-y-2 text-sm">
+                {draft.questions.map((q, i) => (
+                  <li key={q.id}>
+                    <div className="flex items-start gap-2">
+                      <span className="flex-1"><b>{q.id}</b> {q.text}</span>
+                      <Button small kind="ghost" aria-label={`Remove ${q.id}`} onClick={() => upd({ questions: draft.questions.filter((_, j) => j !== i) })}>Remove</Button>
+                    </div>
+                    <label className="mt-0.5 flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={q.mandatory} onChange={(e) => upd({ questions: draft.questions.map((x, j) => (j === i ? { ...x, mandatory: e.target.checked } : x)) })} />
+                      Mandatory (a supplier who fails it is not eligible)
+                    </label>
+                    <label className="mt-0.5 flex flex-col text-xs text-slate-700">
+                      Pass rule
+                      <input value={q.rule} onChange={(e) => upd({ questions: draft.questions.map((x, j) => (j === i ? { ...x, rule: e.target.value } : x)) })} className="rounded border border-slate-300 px-2 py-0.5 text-sm" />
+                    </label>
+                  </li>
+                ))}
+              </ul>
             </Card>
             <Card className="p-4">
               <h2 className="font-semibold">Terms</h2>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{draft.terms.map((t) => <li key={t}>{t}</li>)}</ul>
+              <ul className="mt-2 space-y-1 text-sm">
+                {draft.terms.map((t, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <label className="sr-only" htmlFor={`term-${i}`}>Term {i + 1}</label>
+                    <input id={`term-${i}`} value={t} onChange={(e) => upd({ terms: draft.terms.map((x, j) => (j === i ? e.target.value : x)) })} className="flex-1 rounded border border-slate-300 px-2 py-0.5" />
+                    <Button small kind="ghost" aria-label={`Remove term ${i + 1}`} onClick={() => upd({ terms: draft.terms.filter((_, j) => j !== i) })}>Remove</Button>
+                  </li>
+                ))}
+              </ul>
               <h2 className="mt-3 font-semibold">Invite</h2>
               <div className="mt-1 space-y-1 text-sm">
                 {view!.computed.suppliers.map((s) => (

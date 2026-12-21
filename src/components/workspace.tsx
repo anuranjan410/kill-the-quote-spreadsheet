@@ -16,6 +16,7 @@ export interface ViewState {
   extractionsMeta: Record<string, { summary: string; model: string; durationMs: number; extractedAt: string; kind: string; lines: number; warnings: string[] }>;
   computed: Computed;
   model: string;
+  seededAt: string;
 }
 
 interface Ctx {
@@ -38,6 +39,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [role, setRoleState] = useState<Role>("buyer");
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
+  // Identical requests already on their way (stops double-click duplicates of submit, release, decisions).
+  const sending = useRef(new Set<string>());
+  const seededAt = useRef<string | null>(null);
 
   useEffect(() => {
     // Read the saved role after hydration (localStorage is not available on the server).
@@ -48,13 +52,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const setRole = (r: Role) => {
     setRoleState(r);
     window.localStorage.setItem("role", r);
+    // Leaving the finance seat forgets its PIN: coming back means entering it again.
+    if (r === "buyer") window.sessionStorage.removeItem("approverPin");
+    // Pull the latest data so the other person's decisions show up straight away after the switch.
+    void refreshRef.current?.();
   };
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);
 
   const headers = useCallback(
     (): Record<string, string> => {
       const h: Record<string, string> = { "content-type": "application/json", "x-role": role, "x-actor": ACTORS[role] };
       const pc = typeof window !== "undefined" ? window.localStorage.getItem("passcode") : null;
       if (pc) h["x-demo-passcode"] = pc;
+      if (seededAt.current) h["x-workspace"] = seededAt.current;
       return h;
     },
     [role],
@@ -66,7 +76,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     try {
       const r = await fetch("/api/state", { cache: "no-store" });
       if (!r.ok) throw new Error(`State request failed (${r.status})`);
-      setView(await r.json());
+      const v = (await r.json()) as ViewState;
+      seededAt.current = v.seededAt;
+      setView(v);
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -77,14 +89,33 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const api = useCallback(
     async <T,>(path: string, body?: unknown, method = "POST"): Promise<T> => {
+      const key = `${method} ${path} ${JSON.stringify(body ?? null)}`;
+      if (sending.current.has(key)) throw new Error("Already sent. Wait for the first click to finish.");
+      sending.current.add(key);
       setBusy(true);
       try {
-        let r = await fetch(path, { method, headers: headers(), body: body === undefined ? undefined : JSON.stringify(body) });
+        const send = (extra: Record<string, string> = {}) => {
+          const h = headers();
+          const pin = role === "approver" ? window.sessionStorage.getItem("approverPin") : null;
+          if (pin) h["x-approver-passcode"] = pin;
+          return fetch(path, { method, headers: { ...h, ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
+        };
+        let r = await send();
         if (r.status === 401) {
-          const pc = window.prompt("This demo is protected. Enter the demo passcode:");
-          if (pc) {
-            window.localStorage.setItem("passcode", pc);
-            r = await fetch(path, { method, headers: { ...headers(), "x-demo-passcode": pc }, body: body === undefined ? undefined : JSON.stringify(body) });
+          const why = (await r.clone().json().catch(() => ({}))) as { needApproverPin?: boolean };
+          if (why.needApproverPin) {
+            // Finance decisions need the approver's own PIN, so the buyer can't approve by switching the dropdown.
+            const pin = window.prompt("Finance approver PIN (only the finance approver should know this):");
+            if (pin) {
+              window.sessionStorage.setItem("approverPin", pin);
+              r = await send({ "x-approver-passcode": pin });
+            }
+          } else {
+            const pc = window.prompt("This demo is protected. Enter the demo passcode:");
+            if (pc) {
+              window.localStorage.setItem("passcode", pc);
+              r = await send({ "x-demo-passcode": pc });
+            }
           }
         }
         const data = await r.json().catch(() => ({}));
@@ -96,10 +127,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         }
         return data as T;
       } finally {
+        sending.current.delete(key);
         setBusy(false);
       }
     },
-    [headers],
+    [headers, role],
   );
 
   useEffect(() => {
@@ -115,6 +147,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const t = setInterval(refresh, 2500);
     return () => clearInterval(t);
   }, [working, refresh]);
+
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   const value = useMemo(() => ({ view, error, role, actor: ACTORS[role], setRole, refresh, api, busy }), [view, error, role, refresh, api, busy]);
   return <WorkspaceCtx.Provider value={value}>{children}</WorkspaceCtx.Provider>;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { draftProblems, type RfqDraft } from "../../src/lib/copilot/validate";
 
 const ok = (): RfqDraft => ({
@@ -13,6 +13,24 @@ const ok = (): RfqDraft => ({
   coverEmail: { subject: "RFQ: corrugated packaging", body: "Dear supplier, please quote for the lines attached by the closing date." },
 });
 const TODAY = "2026-12-21";
+
+describe("draftProblems: placeholders and stale dates", () => {
+  it("blocks release while any [TO BE CONFIRMED...] placeholder is left", () => {
+    const d = ok();
+    d.lines[0].spec = "[TO BE CONFIRMED: internal dimensions]";
+    d.terms = ["Quote valid for at least [TO BE CONFIRMED] days"];
+    const p = draftProblems(d, TODAY, true);
+    expect(p.join(" ")).toMatch(/L01.*placeholder/i);
+    expect(p.join(" ")).toMatch(/terms.*placeholder/i);
+  });
+  it("blocks release when the email gives a different due date than the closing date", () => {
+    const d = ok();
+    d.coverEmail.subject = "RFQ: cartons. Quotes due 29-Dec-2026";
+    d.timeline.closes = "2026-12-30";
+    d.timeline.clarificationsBy = "2026-12-26";
+    expect(draftProblems(d, TODAY, true).join(" ")).toMatch(/29-Dec-2026.*closing date/);
+  });
+});
 
 describe("draftProblems", () => {
   it("passes a complete draft", () => {

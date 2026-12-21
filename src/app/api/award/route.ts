@@ -3,7 +3,7 @@ import { z } from "zod";
 import { runScenario } from "@/lib/award/scenarios";
 import type { AwardRecord } from "@/lib/domain/types";
 import { updateMeta } from "@/lib/workspace/state";
-import { actorFrom, getView, json, ledger, passcodeOk } from "@/lib/workspace/view";
+import { actorFrom, approverPinRefusal, getView, json, ledger, passcodeOk, staleWorkspace } from "@/lib/workspace/view";
 
 import { ParamsSchema } from "@/lib/award/params";
 
@@ -24,7 +24,11 @@ export async function POST(req: Request) {
   if (!passcodeOk(req)) return json({ error: "Demo passcode required" }, 401);
   const { actor, role } = actorFrom(req);
 
+  const stale = await staleWorkspace(req);
+  if (stale) return json({ error: stale }, 409);
+
   if (b.action === "submit") {
+    if (role !== "buyer") return json({ error: "Only the buyer submits an award; the approver decides on it." }, 403);
     const r = runScenario(computed, state.rfq, b.params);
     const gate: string[] = [];
     // Any what-if FX rate blocks submission, even if no USD quote won a line: the saved scenario must contain only approved inputs.
@@ -47,13 +51,21 @@ export async function POST(req: Request) {
       submittedAt: new Date().toISOString(),
       note: b.note,
     };
-    await updateMeta((m) => ({ ...m, awards: [...m.awards, rec] }));
+    // Idempotent: the same scenario on the same inputs, already pending from the same person, is not filed twice.
+    let existing: AwardRecord | undefined;
+    await updateMeta((m) => {
+      existing = m.awards.find((a) => a.status === "PENDING_APPROVAL" && a.submittedBy === actor && a.inputHash === rec.inputHash && JSON.stringify(a.scenarioParams) === JSON.stringify(b.params));
+      return existing ? m : { ...m, awards: [...m.awards, rec] };
+    });
+    if (existing) return json({ ok: true, award: existing, duplicate: true, message: "This award is already waiting for approval." });
     await ledger({ actor, role, type: "award_submitted", subject: `award:${rec.id}`, after: { total: rec.total, lines: rec.allocation.length, excluded: rec.excluded.length, inputHash: rec.inputHash, params: b.params }, reason: b.note });
     return json({ ok: true, award: rec });
   }
 
   // decide
   if (role !== "approver") return json({ error: "Only the approver role can approve or reject an award." }, 403);
+  const pin = approverPinRefusal(req, role);
+  if (pin) return pin;
   const rec = state.awards.find((a) => a.id === b.id);
   if (!rec) return json({ error: "Unknown award" }, 404);
   if (rec.status !== "PENDING_APPROVAL") return json({ error: `Award is already ${rec.status}` }, 409);

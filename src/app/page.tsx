@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { MyWork } from "@/components/my-work";
 import { Badge, Button, Card, PageTitle, docTone, qualTone, Ready } from "@/components/ui";
 import { inrBig, when, useWorkspace } from "@/components/workspace";
 
@@ -77,6 +78,7 @@ function Inbox() {
         }
       />
       {msg && <p role="alert" className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800">{msg}</p>}
+      {done > 0 && <MyWork />}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {view!.computed.suppliers.map((s) => {

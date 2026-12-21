@@ -311,6 +311,50 @@ function buildCell(
   return cell;
 }
 
+const PLAUSIBLE_LOW = 0.3;
+const PLAUSIBLE_HIGH = 3;
+
+function median(xs: number[]) {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+/**
+ * Plausibility gate. A normalised price of ₹0, or one far from the other quotes for the same
+ * line, is blocked: a wrong unit, weight or typo there would otherwise win the line.
+ * The buyer can clear it only with an "accept value" made after the latest change to that value.
+ */
+function checkPlausibility(state: WorkspaceState, line: RfqLine, cells: Record<string, Cell>) {
+  const priced = Object.values(cells).filter((c) => c.inrPerUnit !== null && c.comparability !== "BLOCKED");
+  const weightAt = [...state.overrides].reverse().find((o) => o.kind === "set_weight" && o.rfqLineId === line.id)?.at ?? "";
+  for (const c of priced) {
+    const x = c.inrPerUnit!;
+    const ov = ovFor(state.overrides, c.supplierId, line.id);
+    const changedAt = [weightAt, lastOf(ov, "correct_value")?.at ?? ""].sort().pop()!;
+    const acceptedAt = lastOf(ov, "accept_value")?.at ?? null;
+    const cleared = acceptedAt !== null && acceptedAt > changedAt;
+    let reason: string | null = null;
+    if (x < 0.005) reason =`Normalised price is ₹0/${line.uom}; check the unit, weight or correction`;
+    else if (!cleared) {
+      const others = priced.filter((o) => o !== c).map((o) => o.inrPerUnit!);
+      if (others.length >= 2) {
+        const med = median(others);
+        const ratio = x / med;
+        if (ratio < PLAUSIBLE_LOW || ratio > PLAUSIBLE_HIGH)
+          reason = `₹${x}/${line.uom} is ${ratio < 1 ? `${Math.round((1 - ratio) * 100)}% below` : `${ratio.toFixed(1)}× above`} the other quotes for this line (median ₹${Math.round(med * 100) / 100}); check the unit, weight or value, then accept it if it is right`;
+      }
+    }
+    if (reason) {
+      c.comparability = "BLOCKED";
+      c.status = "NEEDS_REVIEW";
+      c.value = null;
+      c.reasons = [reason, ...c.reasons];
+      if (!c.actions.includes("accept_value")) c.actions.unshift("accept_value");
+    }
+  }
+}
+
 export function compute(state: WorkspaceState): Computed {
   const merged = new Map<string, MergedSupplier>();
   for (const s of state.suppliers) merged.set(s.id, mergeSupplier(state.documents.filter((d) => d.supplierId === s.id), state.extractions));
@@ -338,6 +382,8 @@ export function compute(state: WorkspaceState): Computed {
       if (alt.comparability !== "BLOCKED" && row.cells[sid].comparability === "BLOCKED" && !row.cells[sid].raw) row.cells[sid] = { ...alt, isAlternativeSlot: false };
     }
   }
+
+  for (const row of lines) checkPlausibility(state, row.line, row.cells);
 
   const suppliers: SupplierSummary[] = state.suppliers.map((s) => {
     const m = merged.get(s.id)!;

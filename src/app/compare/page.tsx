@@ -39,6 +39,7 @@ function Compare() {
           </>
         }
       />
+      <Questionnaire />
       <div className="overflow-auto rounded-lg border border-slate-200 bg-white">
         <table className="w-full min-w-[1100px] table-fixed border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-slate-100">
@@ -54,8 +55,11 @@ function Compare() {
           </thead>
           <tbody>
             {rows.map((r) => {
-              const vals = sups.map((s) => r.cells[s.supplier.id]).filter((x) => x.comparability !== "BLOCKED" && x.inrPerUnit !== null);
-              const min = vals.length ? Math.min(...vals.map((x) => x.inrPerUnit!)) : null;
+              // "Lowest" only counts suppliers that passed qualification; a cheaper ineligible quote gets a separate tag.
+              const usable = sups.map((s) => ({ s, x: r.cells[s.supplier.id] })).filter(({ x }) => x.comparability !== "BLOCKED" && x.inrPerUnit !== null);
+              const eligible = usable.filter(({ s }) => s.qualification.status === "PASS");
+              const min = eligible.length ? Math.min(...eligible.map(({ x }) => x.inrPerUnit!)) : null;
+              const minAll = usable.length ? Math.min(...usable.map(({ x }) => x.inrPerUnit!)) : null;
               return (
                 <tr key={r.line.id} className="border-t border-slate-100">
                   <th scope="row" className="px-3 py-1.5 text-left align-top font-normal">
@@ -68,7 +72,9 @@ function Compare() {
                     const cell = r.cells[s.supplier.id];
                     const alt = r.alternatives[s.supplier.id];
                     const notQuoted = !cell.raw;
-                    const best = min !== null && cell.inrPerUnit === min && cell.comparability !== "BLOCKED";
+                    const eligibleSup = s.qualification.status === "PASS";
+                    const best = eligibleSup && min !== null && cell.inrPerUnit === min && cell.comparability !== "BLOCKED";
+                    const cheapestIneligible = !eligibleSup && minAll !== null && cell.inrPerUnit === minAll && cell.comparability !== "BLOCKED" && (min === null || minAll < min);
                     return (
                       <td key={s.supplier.id} className="p-0.5 align-top">
                         <button
@@ -81,6 +87,7 @@ function Compare() {
                             {notQuoted ? "not quoted" : cell.inrPerUnit !== null ? inr(cell.inrPerUnit) : "blocked"}
                           </span>
                           {cell.comparability === "BLOCKED" && cell.inrPerUnit !== null && <span className="ml-1 text-xs">(excluded)</span>}
+                          {cheapestIneligible && <span className="ml-1 text-xs">(lowest, but not eligible)</span>}
                           {alt && <span className="ml-1 rounded bg-teal-200 px-1 text-xs text-teal-900">alt</span>}
                           {cell.buyerDecision && <span className="ml-1 text-xs text-blue-700" title={cell.buyerDecision}>●</span>}
                           <div className="truncate text-xs">{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
@@ -106,11 +113,67 @@ function Compare() {
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-600">
-        Bold underlined = lowest comparable price on the line. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
+        Bold underlined = lowest comparable price from a supplier that passed qualification. A cheaper quote from a supplier that did not pass is tagged &ldquo;lowest, but not eligible&rdquo;. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
       </p>
       {openCell && <CellDrawer key={openCell.supplierId + openCell.rfqLineId} cell={openCell} onClose={() => setOpen(null)} />}
       {rows.length === 0 && <Button onClick={() => setOnlyIssues(false)}>Show all lines</Button>}
     </div>
+  );
+}
+
+const RESULT_TONE: Record<string, string> = { PASS: "text-emerald-800", FAIL: "text-rose-800", NEEDS_REVIEW: "text-amber-800", NOT_STATED: "text-amber-800", INFO: "text-slate-700" };
+
+/** Questionnaire answers next to the prices: one row per question, one column per supplier, with the source. */
+function Questionnaire() {
+  const { view } = useWorkspace();
+  const sups = view!.computed.suppliers;
+  const questions = view!.rfq.questions;
+  const failing = sups.filter((s) => s.qualification.status !== "PASS").length;
+  return (
+    <details className="mb-3 rounded-lg border border-slate-200 bg-white" open={failing > 0}>
+      <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
+        Questionnaire and eligibility ({sups.filter((s) => s.qualification.status === "PASS").length} of {sups.length} suppliers passed every mandatory question)
+      </summary>
+      <div className="overflow-auto">
+        <table className="w-full min-w-[1100px] table-fixed border-collapse text-sm">
+          <thead className="bg-slate-50">
+            <tr>
+              <th scope="col" className="w-[250px] px-3 py-1.5 text-left font-semibold">Question</th>
+              {sups.map((s) => (
+                <th scope="col" key={s.supplier.id} className="px-2 py-1.5 text-left font-semibold">{s.supplier.name.replace(/ (Pvt Ltd|LLP|Industries|Global|Solutions)$/g, "")}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {questions.map((q) => (
+              <tr key={q.id} className="border-t border-slate-100">
+                <th scope="row" className="px-3 py-1.5 text-left align-top font-normal">
+                  <span className="font-medium">{q.id}</span> {q.text}
+                  {q.mandatory && <div className="text-xs text-slate-600">Mandatory{q.ruleText ? `: ${q.ruleText}` : ""}</div>}
+                </th>
+                {sups.map((s) => {
+                  const ch = s.qualification.checks.find((x) => x.questionId === q.id);
+                  return (
+                    <td key={s.supplier.id} className="px-2 py-1.5 align-top">
+                      {ch ? (
+                        <>
+                          <div className={cx("text-xs font-semibold", RESULT_TONE[ch.result])}>{ch.result === "INFO" ? "Answer" : ch.result.replace("_", " ")}</div>
+                          <div className="text-xs">{ch.answer ?? "No answer"}</div>
+                          {ch.result !== "PASS" && ch.result !== "INFO" && <div className="text-xs text-slate-600">{ch.reason}</div>}
+                          {ch.source && <div className="truncate text-xs text-slate-600" title={ch.evidence?.quote ?? ""}>Source: {ch.source}</div>}
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-600">No answer</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 

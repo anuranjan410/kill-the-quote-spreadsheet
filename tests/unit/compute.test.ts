@@ -129,6 +129,33 @@ describe("compute — status and comparability", () => {
     expect(cellOf(compute(s), "northstar", "L02").inrPerUnit).toBe(14.2);
   });
 
+  it("a ₹0 normalised price is blocked, never counted", () => {
+    const s = state([doc("n", "northstar", "2026-12-11")], [extraction("n", "northstar", [line("L01", 0.001)])]);
+    const c = cellOf(compute(s), "northstar", "L01");
+    expect(c.comparability).toBe("BLOCKED");
+    expect(c.reasons.join(" ")).toMatch(/₹0/);
+  });
+
+  it("a price far below the other quotes for the line is blocked until the buyer confirms it", () => {
+    const docs = [doc("n", "northstar", "2026-12-11"), doc("z", "zenith", "2026-12-11"), doc("e", "ecoboard", "2026-12-11")];
+    const ex = [extraction("n", "northstar", [line("L01", 1)]), extraction("z", "zenith", [line("L01", 11)]), extraction("e", "ecoboard", [line("L01", 10.5)])];
+    const s = state(docs, ex);
+    const low = cellOf(compute(s), "northstar", "L01");
+    expect(low.comparability).toBe("BLOCKED");
+    expect(low.reasons.join(" ")).toMatch(/other quotes/);
+    expect(cellOf(compute(s), "zenith", "L01").comparability).toBe("COMPARABLE");
+    s.overrides.push({ kind: "accept_value", supplierId: "northstar", rfqLineId: "L01", at: "2026-12-21T10:00:00Z", by: "Priya", reason: "confirmed by phone" });
+    expect(cellOf(compute(s), "northstar", "L01").comparability).not.toBe("BLOCKED");
+  });
+
+  it("a buyer correction to an absurd value is caught by the same check", () => {
+    const docs = [doc("n", "northstar", "2026-12-11"), doc("z", "zenith", "2026-12-11"), doc("e", "ecoboard", "2026-12-11")];
+    const ex = [extraction("n", "northstar", [line("L01", 10.2)]), extraction("z", "zenith", [line("L01", 11)]), extraction("e", "ecoboard", [line("L01", 10.5)])];
+    const s = state(docs, ex);
+    s.overrides.push({ kind: "correct_value", supplierId: "zenith", rfqLineId: "L01", price: 1, currency: "INR", basis: { per: 1, unit: "pcs" }, at: "2026-12-21T11:00:00Z", by: "Amit", reason: "tweak" });
+    expect(cellOf(compute(s), "zenith", "L01").comparability).toBe("BLOCKED");
+  });
+
   it("totals exclude blocked lines and say so", () => {
     const s = state([doc("n", "northstar", "2026-12-11")], [extraction("n", "northstar", [line("L01", 10), line("L02", null)])]);
     const sum = compute(s).suppliers.find((x) => x.supplier.id === "northstar")!;

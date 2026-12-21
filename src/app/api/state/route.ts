@@ -1,8 +1,11 @@
+import { getMeta } from "@/lib/workspace/state";
 import { getView, json } from "@/lib/workspace/view";
 
 export async function GET() {
   const { state, computed } = await getView();
+  const { seededAt } = await getMeta();
   return json({
+    seededAt,
     rfq: state.rfq,
     documents: state.documents,
     fx: state.fx,

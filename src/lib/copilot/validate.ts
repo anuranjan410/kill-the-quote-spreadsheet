@@ -55,6 +55,27 @@ export function draftProblems(d: RfqDraft, today: string, assumptionsConfirmed: 
     if (t.closes <= today) p.push("The closing date must be in the future.");
   }
 
+  // Placeholders the copilot leaves for the buyer must be filled before anything goes to suppliers.
+  const PH = /\[(?:TO BE CONFIRMED|TBC|TBD|DD-MMM|[A-Z][A-Z _:-]{3,})[^\]]*\]/;
+  if (PH.test(d.title)) p.push("Title: replace the placeholder text in [brackets].");
+  for (const l of d.lines) if (PH.test(`${l.description} ${l.spec}`)) p.push(`${l.id.trim() || "A line"}: replace the placeholder text in [brackets] in the description or spec.`);
+  for (const q of d.questions) if (PH.test(`${q.text} ${q.rule}`)) p.push(`${q.id}: replace the placeholder text in [brackets].`);
+  if (d.terms.some((t) => PH.test(t))) p.push("Commercial terms: replace the placeholder text in [brackets].");
+  if (PH.test(`${d.coverEmail.subject} ${d.coverEmail.body}`)) p.push("Invitation email: replace the placeholder text in [brackets].");
+
+  // The email must not promise a different due date than the closing date.
+  if (validDate(t.closes)) {
+    const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const text = `${d.coverEmail.subject} ${d.coverEmail.body}`;
+    for (const m of text.matchAll(/\b(\d{1,2})[- ]([A-Za-z]{3})[a-z]*[- ,]+(\d{4})\b/g)) {
+      const mi = MON.indexOf(m[2].toLowerCase());
+      if (mi < 0) continue;
+      const iso = `${m[3]}-${String(mi + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+      if (/due|clos|by|before|deadline/i.test(text.slice(Math.max(0, (m.index ?? 0) - 25), m.index)) && iso !== t.closes && iso !== t.clarificationsBy && iso !== t.issue)
+        p.push(`The invitation email says ${m[0]}, but the closing date is ${t.closes}. Update the email.`);
+    }
+  }
+
   if (d.coverEmail.subject.trim().length < 5) p.push("Write an email subject (at least 5 characters).");
   if (d.coverEmail.body.trim().length < 40) p.push("Write the invitation email body (at least 40 characters).");
 

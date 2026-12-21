@@ -42,9 +42,16 @@ export async function POST(req: Request) {
     const problems = draftProblems(d, new Date().toISOString().slice(0, 10), parsed.data.assumptionsConfirmed ?? false);
     if (problems.length) return json({ error: `Fix before releasing: ${problems.join(" ")}`, problems }, 400);
     const msgs: OutboxMessage[] = targets.map((s) => ({ id: nanoid(8), to: s.email, supplierId: s.id, subject: d.coverEmail.subject, body: d.coverEmail.body.replace(/\[Supplier[^\]]*\]/gi, s.contactName), createdAt: new Date().toISOString(), createdBy: actor, kind: "rfx_release", status: "queued_stub" }));
-    await updateMeta((m) => ({ ...m, outbox: [...m.outbox, ...msgs] }));
+    // Idempotent: the identical invitation already queued for a supplier is not queued again (double click).
+    let fresh: OutboxMessage[] = [];
+    await updateMeta((m) => {
+      const seen = new Set(m.outbox.filter((o) => o.kind === "rfx_release").map((o) => `${o.to}\n${o.subject}\n${o.body}`));
+      fresh = msgs.filter((x) => !seen.has(`${x.to}\n${x.subject}\n${x.body}`));
+      return fresh.length ? { ...m, outbox: [...m.outbox, ...fresh] } : m;
+    });
+    if (!fresh.length) return json({ ok: true, queued: 0, duplicate: true, message: "These invitations are already in the outbox." });
     await ledger({ actor, role, type: "rfx_released_stub", subject: `rfx:${d.title.slice(0, 40)}`, after: { suppliers: targets.map((s) => s.id), lines: d.lines.length, questions: d.questions.length } });
-    return json({ ok: true, queued: msgs.length });
+    return json({ ok: true, queued: fresh.length });
   }
 
   if (rateLimited(req, "copilot", 6)) return json({ error: "Too many drafts in a minute." }, 429);

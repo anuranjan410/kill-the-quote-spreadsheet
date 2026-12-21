@@ -83,8 +83,15 @@ function optionsFor(c: Computed, rfq: Rfq, lineIdx: number, suppliers: string[],
     if (cell.moq && cell.moq > row.line.qty) continue;
     let price: number | null = null;
     let hypothetical = false;
-    if (cell.comparability === "COMPARABLE" || (cell.comparability === "PARTIALLY_COMPARABLE" && p.includePartial)) price = cell.inrPerUnit;
-    else if (
+    if (cell.comparability === "COMPARABLE" || (cell.comparability === "PARTIALLY_COMPARABLE" && p.includePartial)) {
+      price = cell.inrPerUnit;
+      // A what-if rate also applies after finance approved a rate: re-convert from the approved rate.
+      const approved = c.fxApproved.filter((f) => f.currency === "USD").at(-1)?.inrPerUnit;
+      if (p.hypotheticalUsdInr && cell.raw?.currency === "USD" && approved && price !== null) {
+        price = (price / approved) * p.hypotheticalUsdInr;
+        hypothetical = true;
+      }
+    } else if (
       p.hypotheticalUsdInr &&
       cell.raw?.currency === "USD" &&
       cell.raw.price !== null &&
@@ -285,7 +292,12 @@ export function runScenario(c: Computed, rfq: Rfq, params: ScenarioParams = {}):
     .filter((x) => x.lines > 0);
   const total = totalBeforeDiscounts - discountTotal;
   const hypothetical = allocation.some((r) => r.hypothetical);
-  if (hypothetical) notes.push(`HYPOTHETICAL: USD quotes converted at an unapproved what-if rate ₹${p.hypotheticalUsdInr}/USD. Not usable for award until a rate is approved.`);
+  if (hypothetical)
+    notes.push(
+      c.fxApproved.length
+        ? `HYPOTHETICAL: USD quotes converted at a what-if rate of ₹${p.hypotheticalUsdInr}/USD instead of the approved ₹${c.fxApproved.at(-1)!.inrPerUnit}. A what-if total cannot be submitted.`
+        : `HYPOTHETICAL: USD quotes converted at an unapproved what-if rate ₹${p.hypotheticalUsdInr}/USD. Not usable for award until a rate is approved.`,
+    );
   if (p.freightAllowancePct) notes.push(`Freight-extra suppliers carry a buyer-estimated ${p.freightAllowancePct}% freight allowance (an estimate, not a quote).`);
   const partialLines = allocation.filter((r) => r.comparability === "PARTIALLY_COMPARABLE").length;
   const coverageLine = `₹${Math.round(total).toLocaleString("en-IN")} across ${allocation.length}/${lineIdxs.length} lines · ${sol.unawardable.length} unawardable${partialLines ? ` · ${partialLines} with caveats` : ""}${discountTotal ? ` · includes ₹${discountTotal.toLocaleString("en-IN")} conditional discount` : ""}`;

@@ -1,6 +1,6 @@
 import { compute } from "../compute";
 import { getStore } from "../store";
-import { getState } from "./state";
+import { getMeta, getState } from "./state";
 
 export async function getView() {
   const state = await getState();
@@ -31,10 +31,33 @@ export function rateLimited(req: Request, bucket: string, perMinute: number): bo
   return list.length > perMinute;
 }
 
+/**
+ * The role switch is a demo convenience, so on its own anyone could act as finance. When APPROVER_PASSCODE
+ * is set, every finance decision must also carry that PIN: the buyer can't approve their own work by flipping
+ * the dropdown. (A real product would use sign-in; this is the honest stand-in.)
+ */
+export function approverPinRefusal(req: Request, role: Role): Response | null {
+  const need = process.env.APPROVER_PASSCODE;
+  if (!need || role !== "approver") return null;
+  if (req.headers.get("x-approver-passcode") === need) return null;
+  return json({ error: "Finance approver PIN required. Ask the finance approver to enter it.", needApproverPin: true }, 401);
+}
+
 export function passcodeOk(req: Request): boolean {
   const need = process.env.DEMO_PASSCODE;
   if (!need) return true;
   return req.headers.get("x-demo-passcode") === need;
 }
 
-export const json = (data: unknown, init?: number | ResponseInit) => Response.json(data, typeof init === "number" ? { status: init } : init);
+/**
+ * A browser tab sends the workspace it loaded (its seed time) with every write. If the demo was
+ * reset since, the write is refused so an old tab can't leak decisions into the fresh workspace.
+ */
+export async function staleWorkspace(req: Request): Promise<string | null> {
+  const sent = req.headers.get("x-workspace");
+  if (!sent) return null;
+  const meta = await getMeta();
+  return sent === meta.seededAt ? null : "The demo was reset after you opened this page, so this change was not saved. Reload the page to continue.";
+}
+
+export const json =(data: unknown, init?: number | ResponseInit) => Response.json(data, typeof init === "number" ? { status: init } : init);
