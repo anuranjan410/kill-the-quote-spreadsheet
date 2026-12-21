@@ -61,7 +61,7 @@ test("3. finance approver approves an FX rate; the USD cell gets a rupee price",
 test("4. exceptions: Claude drafts a clarification email for one supplier only", async () => {
   await nav("Exceptions");
   const card = page.locator("div").filter({ has: page.getByRole("heading", { name: /^MetroPack Global/ }) }).last();
-  await card.getByRole("button", { name: "Select open items" }).click();
+  await card.getByRole("button", { name: "Select blocking and review items" }).click();
   await card.getByRole("button", { name: /Draft clarification email \(\d+\)/ }).click();
   // heading -> header row -> the draft card
   const draft = page.getByRole("heading", { name: "Draft saved to the outbox (not sent)" }).locator("xpath=../..");

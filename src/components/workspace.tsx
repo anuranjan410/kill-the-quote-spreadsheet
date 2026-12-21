@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Computed } from "@/lib/compute";
 import type { AwardRecord, FxApproval, OutboxMessage, Override, Rfq, SourceDocument } from "@/lib/domain/types";
+import type { DocChecks } from "@/lib/extract/summary";
 
 export type Role = "buyer" | "approver";
 
@@ -13,7 +14,7 @@ export interface ViewState {
   outbox: OutboxMessage[];
   awards: AwardRecord[];
   overrides: Override[];
-  extractionsMeta: Record<string, { summary: string; model: string; durationMs: number; extractedAt: string; kind: string; lines: number; warnings: string[] }>;
+  extractionsMeta: Record<string, { summary: string; model: string; durationMs: number; extractedAt: string; kind: string; lines: number; warnings: string[]; checks?: DocChecks }>;
   computed: Computed;
   model: string;
   seededAt: string;

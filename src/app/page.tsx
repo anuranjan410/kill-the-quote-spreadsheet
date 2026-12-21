@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { MyWork } from "@/components/my-work";
 import { Badge, Button, Card, PageTitle, docTone, qualTone, Ready } from "@/components/ui";
 import { inrBig, when, useWorkspace } from "@/components/workspace";
+import { docChecksLine } from "@/lib/extract/summary";
 
 const FORMAT: Record<string, string> = {
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
@@ -112,6 +113,11 @@ function Inbox() {
                       )}
                     </div>
                     {meta && <p className="ml-14 text-xs text-slate-600">{meta.summary}</p>}
+                    {meta?.checks && meta.checks.read + meta.checks.missing > 0 && (
+                      <p className="ml-14 text-xs text-slate-700" title="Checked by code = the number was found in the document where the AI said. Photos cannot be checked by code.">
+                        {docChecksLine(meta.checks)}
+                      </p>
+                    )}
                     {d.error && <p className="ml-14 text-xs text-rose-700">{d.error}</p>}
                   </li>
                 );

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Cell } from "@/lib/compute";
+import { valueTrail, type ChipKind } from "@/lib/compute/trail";
 import { EvidenceViewer } from "./evidence";
 import { Badge, Button, compTone } from "./ui";
 import { inr, supplierName, useWorkspace, when } from "./workspace";
@@ -63,6 +64,7 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
   // What the supplier actually wrote, even after a buyer correction replaced the number used.
   const original = cell.history.filter((h) => !h.superseded).at(-1) ?? null;
   const corrected = cell.buyerDecision?.startsWith("Corrected");
+  const trail = valueTrail(cell);
   const excIds = view!.computed.exceptions.filter((e) => e.supplierId === cell.supplierId && e.rfqLineId === cell.rfqLineId).map((e) => e.id);
 
   return (
@@ -107,10 +109,13 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
             <p className="text-xs text-slate-600">Comparable price</p>
             <p className="font-semibold tabular">{cell.inrPerUnit !== null ? `${inr(cell.inrPerUnit)} per ${line.uom}` : "—"}</p>
           </div>
-          <div className="col-span-2 flex flex-wrap gap-1.5">
-            <Badge tone={compTone(cell.comparability)}>{cell.comparability.replace("_", " ").toLowerCase()}</Badge>
-            <Badge>{cell.status.replace("_", " ").toLowerCase()}</Badge>
-            {cell.buyerDecision && <Badge tone="blue">{cell.buyerDecision}</Badge>}
+          <div className="col-span-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <TrustChip kind={trail.chip.kind} label={trail.chip.label} />
+              <Badge tone={compTone(cell.comparability)}>{cell.comparability.replace("_", " ").toLowerCase()}</Badge>
+              {cell.buyerDecision && <Badge tone="blue">{cell.buyerDecision}</Badge>}
+            </div>
+            {trail.chip.next && <p className="mt-1 text-xs text-slate-700">Next: {trail.chip.next}</p>}
           </div>
           {cell.formula && (
             <div className="col-span-2">
@@ -124,6 +129,32 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
             </div>
           )}
         </section>
+
+        {!notReadYet && (
+          <details className="mt-3 rounded-lg border border-slate-200 p-3 text-sm">
+            <summary className="cursor-pointer font-medium">How this number was made</summary>
+            <ol className="mt-2 space-y-2">
+              {trail.steps.map((s, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className={`mt-0.5 inline-block h-fit w-12 shrink-0 self-start rounded px-1 text-center text-xs font-semibold ${WHO[s.who]}`}>{s.who}</span>
+                  <span>
+                    <span className="font-medium">
+                      <span aria-hidden="true">{RESULT[s.result].icon} </span>
+                      {s.title}
+                      <span className="sr-only"> ({RESULT[s.result].sr})</span>
+                    </span>
+                    <span className="block text-slate-700">{s.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-2 text-xs text-slate-600">
+              {cell.evidence?.status === "matched" || cell.evidence?.status === "relocated"
+                ? "This shows the number matches the supplier's document, not that the supplier's price is right."
+                : "Code could not confirm this number against the supplier's document. Until someone checks it, it is the AI's reading only."}
+            </p>
+          </details>
+        )}
 
         {(cell.reasons.length > 0 || cell.caveats.length > 0) && (
           <section className="mt-3 space-y-1 text-sm">
@@ -234,6 +265,31 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
         )}
       </aside>
     </div>
+  );
+}
+
+const WHO = { AI: "bg-violet-100 text-violet-900", Code: "bg-slate-200 text-slate-900", You: "bg-blue-100 text-blue-900" } as const;
+const RESULT = {
+  pass: { icon: "✓", sr: "passed" },
+  warn: { icon: "⚠", sr: "needs a look" },
+  fail: { icon: "⛔", sr: "failed" },
+  info: { icon: "•", sr: "information" },
+} as const;
+const CHIP: Record<ChipKind, { icon: string; cls: string }> = {
+  checked: { icon: "✓", cls: "border-emerald-300 bg-emerald-50 text-emerald-900" },
+  needs_check: { icon: "⚠", cls: "border-amber-300 bg-amber-50 text-amber-900" },
+  missing: { icon: "○", cls: "border-slate-300 bg-slate-50 text-slate-800" },
+  blocked: { icon: "⛔", cls: "border-rose-300 bg-rose-50 text-rose-900" },
+};
+
+/** Icon + word + colour, so the state never depends on colour alone. */
+export function TrustChip({ kind, label }: { kind: ChipKind; label: string }) {
+  const c = CHIP[kind];
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${c.cls}`}>
+      <span aria-hidden="true">{c.icon}</span>
+      {label}
+    </span>
   );
 }
 
