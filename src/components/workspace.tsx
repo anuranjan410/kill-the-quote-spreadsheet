@@ -104,11 +104,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         if (r.status === 401) {
           const why = (await r.clone().json().catch(() => ({}))) as { needApproverPin?: boolean };
           if (why.needApproverPin) {
+            window.sessionStorage.removeItem("approverPin"); // a stored PIN that failed must not be resent
             // Finance decisions need the approver's own PIN, so the buyer can't approve by switching the dropdown.
             const pin = window.prompt("Finance approver PIN (only the finance approver should know this):");
             if (pin) {
               window.sessionStorage.setItem("approverPin", pin);
               r = await send({ "x-approver-passcode": pin });
+              if (r.status === 401) window.sessionStorage.removeItem("approverPin");
             }
           } else {
             const pc = window.prompt("This demo is protected. Enter the demo passcode:");

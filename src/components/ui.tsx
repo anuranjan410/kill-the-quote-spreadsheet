@@ -76,7 +76,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { view, role, setRole, error, actor } = useWorkspace();
   // The badge counts what THIS role has to act on, so it differs for buyer and finance.
-  const blocking = view ? workFor(role, view.computed, view.awards, actor).items.filter((i) => i.tone === "red").length : 0;
+  const blocking = view ? workFor(role, view.computed, view.awards, actor).items.filter((i) => i.tone !== "grey").length : 0; // same items the panel marks "action" or "check"
   const look = ROLE_LOOK[role];
   return (
     <div className="min-h-full bg-slate-50 text-slate-900">

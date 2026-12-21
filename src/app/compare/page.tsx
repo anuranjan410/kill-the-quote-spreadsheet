@@ -13,7 +13,7 @@ const CELL = {
 } as const;
 
 function Compare() {
-  const { view } = useWorkspace();
+  const { view, role } = useWorkspace();
   const c = view!.computed;
   const [open, setOpen] = useState<{ s: string; l: string } | null>(null);
   const [onlyIssues, setOnlyIssues] = useState(false);
@@ -40,7 +40,8 @@ function Compare() {
         }
       />
       <Questionnaire />
-      <div className="overflow-auto rounded-lg border border-slate-200 bg-white">
+      {/* Bounded height so the supplier header stays in view while scrolling 30 lines. */}
+      <div className="max-h-[calc(100vh-9rem)] overflow-auto rounded-lg border border-slate-200 bg-white" tabIndex={0} aria-label="Comparison grid, scrollable">
         <table className="w-full min-w-[1100px] table-fixed border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-slate-100">
             <tr>
@@ -116,7 +117,8 @@ function Compare() {
       <p className="mt-2 text-xs text-slate-600">
         Bold underlined = lowest comparable price from a supplier that passed qualification. A cheaper quote from a supplier that did not pass is tagged &ldquo;lowest, but not eligible&rdquo;. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
       </p>
-      {openCell && <CellDrawer key={openCell.supplierId + openCell.rfqLineId} cell={openCell} onClose={() => setOpen(null)} />}
+      {/* Keyed by role too: a half-filled buyer form must not carry over into the finance view. */}
+      {openCell && <CellDrawer key={openCell.supplierId + openCell.rfqLineId + role} cell={openCell} onClose={() => setOpen(null)} />}
       {rows.length === 0 && <Button onClick={() => setOnlyIssues(false)}>Show all lines</Button>}
     </div>
   );

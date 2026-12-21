@@ -196,7 +196,7 @@ function Exceptions() {
           );
         })}
       </div>
-      {open && <CellDrawer key={open.supplierId + open.rfqLineId} cell={c.lines.find((r) => r.line.id === open.rfqLineId)!.cells[open.supplierId]} onClose={() => setOpen(null)} />}
+      {open && <CellDrawer key={open.supplierId + open.rfqLineId + role} cell={c.lines.find((r) => r.line.id === open.rfqLineId)!.cells[open.supplierId]} onClose={() => setOpen(null)} />}
     </div>
   );
 }

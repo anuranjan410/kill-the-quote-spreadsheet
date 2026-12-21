@@ -54,6 +54,11 @@ describe("role separation", () => {
       const no = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 85, source: "RBI ref 2" }, APPROVER));
       expect(no.status).toBe(401);
       expect((await no.json()).needApproverPin).toBe(true);
+      const wrong = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 85, source: "RBI ref 2" }, APPROVER, { "x-approver-passcode": "0000" }));
+      expect(wrong.status).toBe(401);
+      expect((await wrong.json()).error).toMatch(/incorrect/i);
+      const { getStore } = await import("@/lib/store");
+      expect((await getStore().listEvents()).some((e) => e.type === "approver_pin_failed")).toBe(true);
       const yes = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 84.6, source: "RBI ref" }, APPROVER, { "x-approver-passcode": "4321" }));
       expect(yes.status).toBe(200);
     } finally {

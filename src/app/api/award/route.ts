@@ -64,7 +64,7 @@ export async function POST(req: Request) {
 
   // decide
   if (role !== "approver") return json({ error: "Only the approver role can approve or reject an award." }, 403);
-  const pin = approverPinRefusal(req, role);
+  const pin = await approverPinRefusal(req, role);
   if (pin) return pin;
   const rec = state.awards.find((a) => a.id === b.id);
   if (!rec) return json({ error: "Unknown award" }, 404);

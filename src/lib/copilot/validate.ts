@@ -35,6 +35,7 @@ export function draftProblems(d: RfqDraft, today: string, assumptionsConfirmed: 
     if (!l.uom.trim()) p.push(`${id}: add a unit of measure (pcs, sets, rolls…).`);
     if (!(l.qty > 0)) p.push(`${id}: quantity must be more than 0.`);
     else if (!Number.isInteger(l.qty)) p.push(`${id}: quantity must be a whole number.`);
+    else if (l.qty > 10_000_000) p.push(`${id}: quantity ${l.qty.toLocaleString("en-IN")} looks too large (over 1 crore units). Check for extra zeros.`);
   }
 
   if (!d.questions.length) p.push("Add at least one supplier question (for example ISO certification).");

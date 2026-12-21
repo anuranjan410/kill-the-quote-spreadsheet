@@ -36,10 +36,16 @@ export function rateLimited(req: Request, bucket: string, perMinute: number): bo
  * is set, every finance decision must also carry that PIN: the buyer can't approve their own work by flipping
  * the dropdown. (A real product would use sign-in; this is the honest stand-in.)
  */
-export function approverPinRefusal(req: Request, role: Role): Response | null {
+export async function approverPinRefusal(req: Request, role: Role): Promise<Response | null> {
   const need = process.env.APPROVER_PASSCODE;
   if (!need || role !== "approver") return null;
-  if (req.headers.get("x-approver-passcode") === need) return null;
+  const sent = req.headers.get("x-approver-passcode");
+  if (sent === need) return null;
+  if (sent) {
+    // A wrong PIN is evidence for the audit trail (who tried to act as finance, when, on what).
+    await ledger({ actor: actorFrom(req).actor, role, type: "approver_pin_failed", subject: new URL(req.url).pathname });
+    return json({ error: "Incorrect finance approver PIN. Nothing was saved; the failed attempt is recorded in the ledger.", needApproverPin: true, wrongPin: true }, 401);
+  }
   return json({ error: "Finance approver PIN required. Ask the finance approver to enter it.", needApproverPin: true }, 401);
 }
 

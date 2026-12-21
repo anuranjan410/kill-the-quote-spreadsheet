@@ -43,6 +43,14 @@ describe("draftProblems", () => {
     expect(p).toMatch(/at least one line/i);
     expect(p).toMatch(/supplier/i);
   });
+  it("refuses an implausibly large quantity and a quantity that could not be read", () => {
+    const big = ok();
+    big.lines[0].qty = 999_999_999;
+    expect(draftProblems(big, TODAY, false).join(" | ")).toMatch(/too large/i);
+    const nan = ok();
+    nan.lines[0].qty = Number.NaN;
+    expect(draftProblems(nan, TODAY, false).join(" | ")).toMatch(/quantity/i);
+  });
   it("checks every line: description, unit and a whole positive quantity", () => {
     const d = { ...ok(), lines: [{ id: "L01", description: "", spec: "", uom: "", qty: 0 }, { id: "L02", description: "x", spec: "", uom: "pcs", qty: 2.5 }] };
     const p = draftProblems(d, TODAY, false).join(" | ");

@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   const at = new Date().toISOString();
   const stale = await staleWorkspace(req);
   if (stale) return json({ error: stale }, 409);
-  const pin = approverPinRefusal(req, role);
+  const pin = await approverPinRefusal(req, role);
   if (pin) return pin;
 
   // Segregation of duties: the finance approver approves rates and awards but does not edit supplier values.

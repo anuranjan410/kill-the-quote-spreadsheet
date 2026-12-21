@@ -35,6 +35,16 @@ const PRESETS: { label: string; hint: string; need: string }[] = [
 ];
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+/** Whole number, Indian or Western commas allowed. Anything else is NaN so release stays blocked. */
+const parseQty = (raw: string) => (/^\s*\d[\d,]*\s*$/.test(raw) ? parseInt(raw.replace(/[,\s]/g, ""), 10) : raw.trim() ? Number.NaN : 0);
+const qtyHint = (raw: string): string | null => {
+  const t = raw.trim();
+  if (!t || /^\d[\d,]*$/.test(t)) return null;
+  if (/^-/.test(t)) return "Quantity can't be negative.";
+  if (/^\d[\d,]*\.\d+$/.test(t)) return "Use a whole number of units.";
+  return "Enter a number, e.g. 12,000.";
+};
 const MAX_NEED = 4000;
 
 function Copilot() {
@@ -76,9 +86,14 @@ function Copilot() {
     }
   }
   const upd = (patch: Partial<RfqDraft>) => draft && setDraft({ ...draft, ...patch });
+  const [qtyRaw, setQtyRaw] = useState<Record<number, string>>({});
   const setLine = (i: number, patch: Partial<RfqDraft["lines"][number]>) => draft && upd({ lines: draft.lines.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const addLine = () => draft && upd({ lines: [...draft.lines, { id: `L${String(draft.lines.length + 1).padStart(2, "0")}`, description: "", spec: "", uom: "pcs", qty: 0 }] });
-  const removeLine = (i: number) => draft && upd({ lines: draft.lines.filter((_, j) => j !== i).map((l, j) => ({ ...l, id: `L${String(j + 1).padStart(2, "0")}` })) });
+  const removeLine = (i: number) => {
+    setQtyRaw({}); // indexes shift after a removal
+    removeLineAt(i);
+  };
+  const removeLineAt = (i: number) => draft && upd({ lines: draft.lines.filter((_, j) => j !== i).map((l, j) => ({ ...l, id: `L${String(j + 1).padStart(2, "0")}` })) });
 
   const problems = draft ? draftProblems(draft, today(), confirmed) : [];
   const cellInput = "w-full rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-slate-300 focus:border-slate-400 focus:bg-white";
@@ -142,7 +157,11 @@ function Copilot() {
                     {(["description", "spec", "uom"] as const).map((k) => (
                       <td key={k} className="px-1 py-0.5"><input aria-label={`${l.id} ${k}`} className={cellInput} value={l[k]} onChange={(e) => setLine(i, { [k]: e.target.value })} /></td>
                     ))}
-                    <td className="px-1 py-0.5"><input aria-label={`${l.id} quantity`} className={cellInput + " text-right"} inputMode="numeric" value={l.qty || ""} placeholder="0" onChange={(e) => setLine(i, { qty: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} /></td>
+                    <td className="px-1 py-0.5">
+                      {/* Keep what was typed; never silently change "-500" to 500 or blank out text. */}
+                      <input aria-label={`${l.id} quantity`} aria-invalid={!!qtyHint(qtyRaw[i] ?? String(l.qty || ""))} aria-describedby={`qty-${i}`} className={cellInput + " text-right"} inputMode="numeric" value={qtyRaw[i] ?? (l.qty ? String(l.qty) : "")} placeholder="0" onChange={(e) => { const raw = e.target.value; setQtyRaw({ ...qtyRaw, [i]: raw }); setLine(i, { qty: parseQty(raw) }); }} />
+                      {qtyHint(qtyRaw[i] ?? "") && <span id={`qty-${i}`} role="alert" className="block text-xs text-rose-700">{qtyHint(qtyRaw[i] ?? "")}</span>}
+                    </td>
                     <td className="px-1"><Button small kind="ghost" title={`Remove ${l.id}`} onClick={() => removeLine(i)}>✕<span className="sr-only">Remove {l.id}</span></Button></td>
                   </tr>
                 ))}

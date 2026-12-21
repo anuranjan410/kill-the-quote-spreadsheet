@@ -238,6 +238,7 @@ function Award() {
                   const stale = a.status === "PENDING_APPROVAL" && !!drift;
                   const pending = a.status === "PENDING_APPROVAL";
                   const openBlocking = view!.computed.exceptions.filter((e) => e.severity === "blocking" && a.allocation.some((al) => al.rfqLineId === e.rfqLineId && al.supplierId === e.supplierId)).length;
+                  const allBlocking = view!.computed.exceptions.filter((e) => e.severity === "blocking").length;
                   const short = comment[a.id] === undefined || comment[a.id].trim().length < 3;
                   return (
                     <li key={a.id} className="rounded-md border border-slate-200 p-3 text-sm">
@@ -252,7 +253,12 @@ function Award() {
                       {drift && <p role="status" className="mt-1 rounded-md bg-rose-50 px-2 py-1 text-rose-800">{drift}{a.status === "APPROVED" ? " The approval stays on record, but this number no longer matches the data: the buyer should resubmit before raising a PO." : " It can be rejected, not approved. The buyer re-runs the scenario and resubmits."}</p>}
                       {a.decidedBy && <p className="text-slate-600">{a.status.toLowerCase()} by {a.decidedBy} · {when(a.decidedAt)} · “{a.comment}”</p>}
                       <details className="mt-2" open={pending && role === "approver"}>
-                        <summary className="cursor-pointer text-slate-700">What was submitted: {a.allocation.length} lines{a.excluded.length ? `, ${a.excluded.length} excluded` : ""}{openBlocking ? ` · ${openBlocking} blocking issue(s) open on awarded lines` : ""}</summary>
+                        <summary className="cursor-pointer text-slate-700">What was submitted: {a.allocation.length} lines{a.excluded.length ? `, ${a.excluded.length} excluded` : ""}</summary>
+                        {/* Finance sees the open blockers before signing, including ones on lines this award does not cover. */}
+                        <p className={openBlocking ? "mt-1 text-xs text-rose-800" : "mt-1 text-xs text-slate-700"}>
+                          Open blocking issues right now: {openBlocking} on awarded lines, {allBlocking - openBlocking} elsewhere in the comparison.{" "}
+                          <a className="text-blue-700 underline" href="/exceptions?sev=blocking">See them</a>
+                        </p>
                         <table className="mt-1 w-full text-xs">
                           <thead className="text-left text-slate-600"><tr><th className="py-1 pr-2">Line</th><th className="pr-2">Supplier</th><th className="pr-2 text-right">₹ / unit</th><th className="text-right">Value</th></tr></thead>
                           <tbody>
