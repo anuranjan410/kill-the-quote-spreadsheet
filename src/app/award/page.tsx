@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { awardDrift } from "@/lib/award/drift";
+import { evidenceLevels, type EvidenceLevels } from "@/lib/award/evidence";
 import type { ScenarioParams, ScenarioResult } from "@/lib/award/scenarios";
 import { Badge, Button, Card, PageTitle, qualTone, Ready } from "@/components/ui";
 import { inr, inrBig, supplierName, useWorkspace, when } from "@/components/workspace";
@@ -250,6 +251,7 @@ function Award() {
                         <span className="text-slate-600">{a.id} · {a.allocation.length} lines · {a.excluded.length} excluded · by {a.submittedBy} · {when(a.submittedAt)}</span>
                       </div>
                       <p className="mt-1 text-slate-700">“{a.note}”</p>
+                      {a.status !== "REJECTED" && <EvidenceBlock levels={evidenceLevels(a.allocation, view!.computed)} />}
                       {drift && <p role="status" className="mt-1 rounded-md bg-rose-50 px-2 py-1 text-rose-800">{drift}{a.status === "APPROVED" ? " The approval stays on record, but this number no longer matches the data: the buyer should resubmit before raising a PO." : " It can be rejected, not approved. The buyer re-runs the scenario and resubmits."}</p>}
                       {a.decidedBy && <p className="text-slate-600">{a.status.toLowerCase()} by {a.decidedBy} · {when(a.decidedAt)} · “{a.comment}”</p>}
                       <details className="mt-2" open={pending && role === "approver"}>
@@ -285,6 +287,38 @@ function Award() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** What the award's value rests on. Counts and rupees per level, so finance can see the weak share at a glance. */
+function EvidenceBlock({ levels }: { levels: EvidenceLevels }) {
+  const pct = (v: number) => (levels.total ? Math.round((v / levels.total) * 100) : 0);
+  const rows = [
+    { key: "code", icon: "✓", label: "Checked by code: number found in the supplier's document where the AI said", l: levels.code, cls: "text-emerald-900" },
+    { key: "person", icon: "●", label: "Confirmed by the buyer (reason in the ledger)", l: levels.person, cls: "text-blue-900" },
+    { key: "ai", icon: "⚠", label: "AI reading only: not confirmed by code or a person", l: levels.aiOnly, cls: "text-amber-900" },
+  ];
+  return (
+    <div className="mt-2 rounded-md border border-slate-200 p-2">
+      <p className="text-xs font-semibold text-slate-800">What this award&apos;s value rests on</p>
+      <table className="mt-1 w-full text-xs">
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className={r.l.lines ? r.cls : "text-slate-500"}>
+              <td className="w-5 py-0.5 align-top" aria-hidden="true">{r.icon}</td>
+              <td className="pr-2">
+                {r.label}
+                {r.key === "ai" && r.l.lines > 0 && <span className="block text-amber-900">Lines: {r.l.ids.join(", ")}</span>}
+              </td>
+              <td className="pr-2 text-right tabular">{r.l.lines} line{r.l.lines === 1 ? "" : "s"}</td>
+              <td className="pr-2 text-right tabular">{inr(r.l.value, 0)}</td>
+              <td className="text-right tabular">{pct(r.l.value)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1 text-xs text-slate-600">Checked means the number matches the supplier&apos;s document, not that the supplier&apos;s price is right.</p>
     </div>
   );
 }
