@@ -1,16 +1,10 @@
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import { rmSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { freshWorkspace } from "../helpers/fresh-workspace";
 
-// Each run works on a throwaway COPY of the extracted demo workspace (real extraction results),
-// so the tests see real data and the demo store is never touched.
-const dir = mkdtempSync(path.join(os.tmpdir(), "qd-sec-"));
-const SEED = path.join(process.cwd(), ".local-store");
-if (!existsSync(SEED)) throw new Error("Run the extraction first (scripts/run-extraction.mts) so .local-store exists");
-cpSync(SEED, dir, { recursive: true });
-process.env.LOCAL_STORE_DIR = dir;
-delete process.env.DATABASE_URL;
+let dir = "";
+
+// Each run works on a throwaway copy of the workspace, re-read from the extraction cache (real results, no model calls).
 delete process.env.DEMO_PASSCODE;
 
 type Handler = (req: Request) => Promise<Response>;
@@ -23,6 +17,7 @@ function req(body: unknown, who: { role: string; actor: string }, extra: Record<
 }
 
 beforeAll(async () => {
+  dir = await freshWorkspace();
   review = (await import("@/app/api/review/route")).POST;
   award = (await import("@/app/api/award/route")).POST;
 });
@@ -32,7 +27,7 @@ describe("before any FX rate is approved", () => {
   it("blocks submitting a scenario that uses an unapproved what-if FX rate", async () => {
     const { getView } = await import("@/lib/workspace/view");
     expect((await getView()).computed.fxApproved).toHaveLength(0);
-    const r = await award(req({ action: "submit", params: { qualification: "any", includePartial: true, hypotheticalUsdInr: 90 }, note: "what if", exclusionsAcknowledged: true }, BUYER));
+    const r = await award(req({ action: "submit", params: { qualification: "pass_only", includePartial: true, hypotheticalUsdInr: 90 }, note: "what if", exclusionsAcknowledged: true }, BUYER));
     expect(r.status).toBe(409);
     expect(JSON.stringify(await r.json())).toMatch(/what-if FX/i);
   });
@@ -54,7 +49,18 @@ describe("role separation", () => {
 });
 
 describe("award gate", () => {
-  const params = { qualification: "any" };
+  const params = { qualification: "pass_only" };
+  it("blocks submitting with suppliers that have not passed qualification", async () => {
+    const r = await award(req({ action: "submit", params: { qualification: "any" }, note: "everyone", exclusionsAcknowledged: true }, BUYER));
+    expect(r.status).toBe(409);
+    expect(JSON.stringify(await r.json())).toMatch(/qualif/i);
+  });
+  it("blocks submitting an award with no lines", async () => {
+    const all = ["northstar", "primecorr", "ecoboard", "metropack", "zenith"];
+    const r = await award(req({ action: "submit", params: { ...params, excludeSuppliers: all }, note: "nothing", exclusionsAcknowledged: true }, BUYER));
+    expect(r.status).toBe(409);
+    expect(JSON.stringify(await r.json())).toMatch(/no lines/i);
+  });
   it("blocks submitting totals that include conditional discounts", async () => {
     const r = await award(req({ action: "submit", params: { ...params, applyConditionalDiscounts: true }, note: "with discount", exclusionsAcknowledged: true }, BUYER));
     expect(r.status).toBe(409);
@@ -70,7 +76,7 @@ describe("award gate", () => {
   let id = "";
   it("accepts a clean base-case submission", async () => {
     const r = await award(req({ action: "submit", params, note: "base case", exclusionsAcknowledged: true }, BUYER));
-    expect(r.status).toBe(200);
+    if (r.status !== 200) throw new Error(JSON.stringify(await r.json()));
     id = (await r.json()).award.id;
   });
   it("a buyer cannot approve an award", async () => {

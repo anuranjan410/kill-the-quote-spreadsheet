@@ -1,5 +1,5 @@
 /**
- * Scores the stored (real) extractions and the computed comparison against the golden answer key.
+ * Scores the cached (real) extractions, re-read into a fresh copy of the workspace, and the computed comparison against the golden answer key.
  * Buyer decisions and FX approvals are stripped first, so this measures the AI + engine, not the demo clicks.
  * Writes tests/extraction/RESULTS.md and results.json. Run: npx tsx scripts/eval.mts
  */
@@ -9,6 +9,7 @@ import { compute } from "../src/lib/compute";
 import { runScenario } from "../src/lib/award/scenarios";
 import type { ExtractedLine, WorkspaceState } from "../src/lib/domain/types";
 import { getState } from "../src/lib/workspace/state";
+import { freshWorkspace } from "../tests/helpers/fresh-workspace";
 
 type Basis = { per: number; unit: string; bundleSize: number | null };
 type TLine = { price: number; currency: string; basis: Basis; priceSource: string; isAlternative: boolean; notes: string | null; inrPerRfqUnit?: number } | null;
@@ -16,6 +17,7 @@ type TSupplier = { documents: { filename: string; kind: string; lines: Record<st
 const truth = JSON.parse(readFileSync("data/golden_truth/truth.json", "utf8")) as { suppliers: Record<string, TSupplier>; generator: { fxUsdInrReference: number } } & Record<string, unknown>;
 const FX = truth.generator.fxUsdInrReference as number;
 
+await freshWorkspace(); // the store is lazy, so this takes effect before the first read
 const base = await getState();
 const pending = base.documents.filter((d) => d.status !== "extracted");
 if (pending.length) console.warn(`Warning: ${pending.length} document(s) not extracted: ${pending.map((d) => d.filename).join(", ")}`);

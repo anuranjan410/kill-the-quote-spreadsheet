@@ -381,7 +381,7 @@ export function compute(state: WorkspaceState): Computed {
       if (c.raw && c.comparability === "BLOCKED") {
         exceptions.push({ id: `${s.id}/${row.line.id}`, severity: "blocking", supplierId: s.id, rfqLineId: row.line.id, type: c.status, title: `${s.name} · ${row.line.id}: ${c.reasons[0] ?? "blocked"}`, detail: c.reasons.join("; "), actions: c.actions });
       } else if (c.raw && c.status === "NEEDS_REVIEW") {
-        exceptions.push({ id: `${s.id}/${row.line.id}`, severity: "review", supplierId: s.id, rfqLineId: row.line.id, type: "NEEDS_REVIEW", title: `${s.name} · ${row.line.id}: ${c.caveats.find((x) => !x.startsWith("Freight")) ?? "review"}`, detail: c.caveats.join("; "), actions: c.actions });
+        exceptions.push({ id: `${s.id}/${row.line.id}`, severity: "review", supplierId: s.id, rfqLineId: row.line.id, type: "NEEDS_REVIEW", title: `${s.name} · ${row.line.id}: ${[...c.caveats].reverse().find((x) => !/^Freight|^Converted from USD at approved rate/.test(x)) ?? c.caveats[0] ?? "review"}`, detail: c.caveats.join("; "), actions: c.actions });
       }
       if (alt && alt.comparability === "BLOCKED") {
         exceptions.push({ id: `${s.id}/${row.line.id}/alt`, severity: "blocking", supplierId: s.id, rfqLineId: row.line.id, type: "ALTERNATIVE", title: `${s.name} · ${row.line.id}: alternative specification offered`, detail: alt.reasons.join("; "), actions: alt.actions });
@@ -404,8 +404,9 @@ export function compute(state: WorkspaceState): Computed {
 
   const fxApproved = state.fx.map((f) => ({ currency: f.currency, inrPerUnit: f.inrPerUnit, approvedBy: f.approvedBy, at: f.at, source: f.source }));
   const hashInput = JSON.stringify({
-    cells: lines.map((r) => Object.values(r.cells).map((c) => [c.supplierId, c.rfqLineId, c.inrPerUnit, c.comparability])),
-    qual: suppliers.map((s) => [s.supplier.id, s.qualification.status, s.qualification.capacityPerMonth]),
+    cells: lines.map((r) => Object.values(r.cells).map((c) => [c.supplierId, c.rfqLineId, c.inrPerUnit, c.comparability, c.moq ?? null])),
+    rfq: state.rfq.lines.map((l) => [l.id, l.qty]).concat([["months", state.rfq.deliveryMonths]]),
+    qual: suppliers.map((s) => [s.supplier.id, s.qualification.status, s.qualification.capacityPerMonth, s.freight, s.discounts.map((d) => [d.pct, d.condition])]),
     fx: latestFx(state.fx, "USD")?.inrPerUnit ?? null,
   });
   return { lines, suppliers, exceptions, inputHash: createHash("sha256").update(hashInput).digest("hex").slice(0, 16), fxApproved };

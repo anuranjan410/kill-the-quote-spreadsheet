@@ -5,18 +5,7 @@ import type { AwardRecord } from "@/lib/domain/types";
 import { updateMeta } from "@/lib/workspace/state";
 import { actorFrom, getView, json, ledger, passcodeOk } from "@/lib/workspace/view";
 
-export const ParamsSchema = z.object({
-  qualification: z.enum(["pass_only", "pass_and_review", "any"]).optional(),
-  excludeSuppliers: z.array(z.string()).optional(),
-  onlySuppliers: z.array(z.string()).optional(),
-  includePartial: z.boolean().optional(),
-  maxSuppliers: z.number().int().min(1).max(5).nullable().optional(),
-  applyCapacity: z.boolean().optional(),
-  applyConditionalDiscounts: z.boolean().optional(),
-  freightAllowancePct: z.number().min(0).max(30).nullable().optional(),
-  hypotheticalUsdInr: z.number().positive().max(200).nullable().optional(),
-  lines: z.array(z.string()).optional(),
-});
+import { ParamsSchema } from "@/lib/award/params";
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("run"), params: ParamsSchema }),
@@ -43,6 +32,8 @@ export async function POST(req: Request) {
     if (r.infeasible.length) gate.push(...r.infeasible);
     if (r.unawardable.length && !b.exclusionsAcknowledged) gate.push(`${r.unawardable.length} line(s) cannot be awarded; acknowledge them as excluded first.`);
     if (r.params.applyConditionalDiscounts) gate.push("Award totals may not include conditional discounts; submit the base case.");
+    if (r.params.qualification !== "pass_only") gate.push("Only suppliers that passed qualification can be awarded; set qualification to pass only (resolve review items first).");
+    if (!r.allocation.length) gate.push("This scenario awards no lines.");
     if (gate.length) return json({ error: "Award gate", gate }, 409);
     const rec: AwardRecord = {
       id: nanoid(8),
@@ -69,7 +60,14 @@ export async function POST(req: Request) {
   if (rec.submittedBy === actor) return json({ error: "The submitter cannot approve their own award." }, 403);
   if (b.decision === "APPROVED" && rec.inputHash !== computed.inputHash)
     return json({ error: "STALE: the comparison changed after this award was submitted. Re-run the scenario and resubmit.", stale: true }, 409);
-  await updateMeta((m) => ({ ...m, awards: m.awards.map((a) => (a.id === b.id ? { ...a, status: b.decision, decidedBy: actor, decidedAt: new Date().toISOString(), comment: b.comment } : a)) }));
+  // Re-check inside the store update so two concurrent decisions cannot both succeed.
+  let raced = false;
+  await updateMeta((m) => {
+    const cur = m.awards.find((a) => a.id === b.id);
+    if (!cur || cur.status !== "PENDING_APPROVAL") { raced = true; return m; }
+    return { ...m, awards: m.awards.map((a) => (a.id === b.id ? { ...a, status: b.decision, decidedBy: actor, decidedAt: new Date().toISOString(), comment: b.comment } : a)) };
+  });
+  if (raced) return json({ error: "Award was decided by someone else a moment ago." }, 409);
   await ledger({ actor, role, type: b.decision === "APPROVED" ? "award_approved" : "award_rejected", subject: `award:${b.id}`, after: { total: rec.total }, reason: b.comment });
   return json({ ok: true });
 }

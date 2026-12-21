@@ -41,6 +41,16 @@ export function answerPolarity(s: string): "yes" | "no" | "unclear" {
   if (REFUSAL.test(s)) return "no";
   return YES.test(s) ? "yes" : "unclear";
 }
+/** Lead time in days from free text: converts weeks/months, takes the slow end of a range, null without a unit. */
+export function leadTimeDays(s: string | null | undefined): number | null {
+  if (!s) return null;
+  const m = /(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:working\s+|calendar\s+)?(days?|wks?|weeks?|months?)\b/i.exec(s);
+  if (!m) return null;
+  const n = parseInt(m[2] ?? m[1], 10);
+  const unit = m[3].toLowerCase();
+  return unit.startsWith("w") ? n * 7 : unit.startsWith("m") ? n * 30 : n;
+}
+
 export function statedDays(s: string): number | null {
   const m = /(\d{1,3})\s*(?:-\s*)?days?\b/i.exec(s);
   return m ? parseInt(m[1], 10) : null;
@@ -88,10 +98,10 @@ export function qualify(rfq: Rfq, m: MergedSupplier, policy: Policy, overrides: 
   push("Q4", "INFO", capacityPerMonth ? `${capacityPerMonth.toLocaleString("en-IN")} units/month used as capacity limit` : "Capacity not stated — no capacity limit can be checked");
   // Q5 lead time
   const ltAns = ans("Q5");
-  const leadTimeDays = parseQuantity(ltAns?.answer) ?? m.terms?.leadTimeDays ?? null;
-  if (leadTimeDays === null) push("Q5", "NOT_STATED", "Lead time not stated");
-  else if (leadTimeDays <= policy.mandatoryLeadTimeMaxDays) push("Q5", "PASS", `${leadTimeDays} days ≤ ${policy.mandatoryLeadTimeMaxDays}`, ltAns, ltAns?.evidence ?? m.terms?.freightEvidence ?? null);
-  else push("Q5", "FAIL", `${leadTimeDays} days > ${policy.mandatoryLeadTimeMaxDays}`);
+  const ltDays = leadTimeDays(ltAns?.answer) ?? m.terms?.leadTimeDays ?? null;
+  if (ltDays === null) push("Q5", "NOT_STATED", "Lead time not stated");
+  else if (ltDays <= policy.mandatoryLeadTimeMaxDays) push("Q5", "PASS", `${ltDays} days ≤ ${policy.mandatoryLeadTimeMaxDays}`, ltAns, ltAns?.evidence ?? m.terms?.freightEvidence ?? null);
+  else push("Q5", "FAIL", `${ltDays} days > ${policy.mandatoryLeadTimeMaxDays}`);
   // Q6 payment terms
   {
     const a = ans("Q6");
@@ -116,5 +126,5 @@ export function qualify(rfq: Rfq, m: MergedSupplier, policy: Policy, overrides: 
 
   const mand = checks.filter((c) => c.mandatory);
   const status: Qualification = mand.some((c) => c.result === "FAIL") ? "FAIL" : mand.some((c) => c.result !== "PASS") ? "NEEDS_REVIEW" : "PASS";
-  return { status, checks, capacityPerMonth, leadTimeDays };
+  return { status, checks, capacityPerMonth, leadTimeDays: ltDays };
 }

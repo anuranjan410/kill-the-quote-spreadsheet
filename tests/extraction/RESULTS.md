@@ -1,6 +1,6 @@
 # Extraction and comparison eval
 
-Generated 2026-12-21T12:18:30.844Z by `scripts/eval.mts` against `data/golden_truth/truth.json`.
+Generated 2026-12-21T12:28:09.312Z by `scripts/eval.mts` against `data/golden_truth/truth.json`.
 Model: `claude-opus-5-5` · 12 documents · stored results from real API calls (no mocks). Buyer decisions and FX approvals stripped before scoring. **All data is synthetic.**
 
 ## Headline

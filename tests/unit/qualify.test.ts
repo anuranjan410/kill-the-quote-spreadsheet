@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerPolarity, statedDays } from "../../src/lib/compute/qualify";
+import { answerPolarity, leadTimeDays, statedDays } from "../../src/lib/compute/qualify";
 
 describe("answerPolarity", () => {
   it("treats a yes with a side note containing 'not' as yes", () => {
@@ -23,5 +23,27 @@ describe("statedDays", () => {
     expect(statedDays("Payment 60 days (basis date not stated)")).toBe(60);
     expect(statedDays("45 days from invoice")).toBe(45);
     expect(statedDays("Yes")).toBeNull();
+  });
+});
+
+describe("leadTimeDays", () => {
+  it("converts weeks and months to days", () => {
+    expect(leadTimeDays("6 weeks")).toBe(42);
+    expect(leadTimeDays("2 wks from PO")).toBe(14);
+    expect(leadTimeDays("1 month")).toBe(30);
+  });
+  it("takes the slow end of a range", () => {
+    expect(leadTimeDays("30-45 days")).toBe(45);
+    expect(leadTimeDays("10 to 12 days from PO")).toBe(12);
+    expect(leadTimeDays("2–3 weeks")).toBe(21);
+  });
+  it("reads plain day counts", () => {
+    expect(leadTimeDays("14 days from PO")).toBe(14);
+    expect(leadTimeDays("Within 18 working days")).toBe(18);
+  });
+  it("returns null when there is no number or no unit to trust", () => {
+    expect(leadTimeDays("Ex-stock")).toBeNull();
+    expect(leadTimeDays("15")).toBeNull();
+    expect(leadTimeDays(undefined)).toBeNull();
   });
 });

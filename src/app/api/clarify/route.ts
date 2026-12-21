@@ -8,11 +8,11 @@ import { actorFrom, getView, json, ledger, passcodeOk, rateLimited } from "@/lib
 
 export const maxDuration = 120;
 
-const Body = z.object({ supplierId: z.string(), exceptionIds: z.array(z.string()).min(1).max(20) });
+const Body = z.object({ supplierId: z.string(), exceptionIds: z.array(z.string()).min(1).max(60) });
 
 const SYSTEM = `You draft clarification emails from a buyer to a packaging supplier during an RFQ.
 Write one short, polite, specific email in plain business English, as the buyer.
-- Ask one numbered question per open issue. Quote the supplier's own document reference (file and cell, page or line) for each, so they can find it.
+- Ask one numbered question per kind of issue. When several lines share the same issue (for example values read from a photo), ask once and list the line ids. Quote the supplier's own document reference (file and cell, page or line) for each, so they can find it.
 - Ask only for what resolves each issue. Do not negotiate price, hint at competitors' prices, or promise an award.
 - Do not invent facts beyond the issues given.
 - Ask them to reply by revising or confirming in writing.
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   if (!passcodeOk(req)) return json({ error: "Demo passcode required" }, 401);
   if (rateLimited(req, "clarify", 10)) return json({ error: "Too many drafts in a minute." }, 429);
   const parsed = Body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return json({ error: "Send { supplierId, exceptionIds }" }, 400);
+  if (!parsed.success) return json({ error: "Pick between 1 and 60 open items for one supplier, then draft again." }, 400);
   const { state, computed } = await getView();
   const supplier = state.suppliers.find((s) => s.id === parsed.data.supplierId);
   if (!supplier) return json({ error: "Unknown supplier" }, 404);

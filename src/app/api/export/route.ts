@@ -1,7 +1,7 @@
 import { runScenario } from "@/lib/award/scenarios";
 import { buildWorkbook } from "@/lib/export/xlsx";
 import { getView } from "@/lib/workspace/view";
-import { ParamsSchema } from "../award/route";
+import { ParamsSchema } from "@/lib/award/params";
 
 /** GET /api/export?params=<json scenario params> → .xlsx with award (if params), comparison and exceptions. */
 export async function GET(req: Request) {
@@ -9,7 +9,9 @@ export async function GET(req: Request) {
   const raw = new URL(req.url).searchParams.get("params");
   let scenario = null;
   if (raw) {
-    const p = ParamsSchema.safeParse(JSON.parse(raw));
+    let input: unknown;
+    try { input = JSON.parse(raw); } catch { return new Response("Bad params: not JSON", { status: 400 }); }
+    const p = ParamsSchema.safeParse(input);
     if (!p.success) return new Response("Bad params", { status: 400 });
     scenario = runScenario(computed, state.rfq, p.data);
   }

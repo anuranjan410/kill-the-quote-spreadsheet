@@ -37,3 +37,6 @@ Thumbs.db
 npm-debug.log*
 .local-store/
 
+
+tests/e2e/report/
+test-results/

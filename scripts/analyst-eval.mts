@@ -1,14 +1,11 @@
 // Real-model checks of the analyst conversation. Runs on a throwaway copy of the extracted workspace.
 // Usage: npx tsx scripts/analyst-eval.mts   (needs ANTHROPIC_API_KEY in .env)
-import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import "dotenv/config";
+import { freshWorkspace } from "../tests/helpers/fresh-workspace";
 
-const dir = mkdtempSync(path.join(os.tmpdir(), "qd-analyst-"));
-cpSync(path.join(process.cwd(), ".local-store"), dir, { recursive: true });
-process.env.LOCAL_STORE_DIR = dir;
-delete process.env.DATABASE_URL;
+await freshWorkspace({ allowModelCalls: true });
 
 const { getView } = await import("../src/lib/workspace/view");
 const { runAnalyst } = await import("../src/lib/analyst/agent");
