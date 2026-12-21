@@ -1,8 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Cell } from "@/lib/compute";
 import { CellDrawer } from "@/components/cell-drawer";
+import { CoverageView } from "@/components/compare/coverage-view";
+import { HeatmapView } from "@/components/compare/heatmap-view";
+import { ViewTabs, isViewId, panelId, tabId, type ViewId } from "@/components/compare/view-tabs";
 import { Badge, Button, PageTitle, cx, qualTone, Ready } from "@/components/ui";
 import { inr, inrBig, useWorkspace } from "@/components/workspace";
 
@@ -17,7 +20,22 @@ function Compare() {
   const c = view!.computed;
   const [open, setOpen] = useState<{ s: string; l: string } | null>(null);
   const [onlyIssues, setOnlyIssues] = useState(false);
+  const [tab, setTab] = useState<ViewId>("table");
   const sups = c.suppliers;
+
+  // ?view= is read once after mount (not during render, so server and client HTML match). Unknown values fall back to the table.
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("view");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (isViewId(v)) setTab(v);
+  }, []);
+  const pickTab = (v: ViewId) => {
+    setTab(v);
+    const u = new URL(window.location.href);
+    if (v === "table") u.searchParams.delete("view");
+    else u.searchParams.set("view", v);
+    window.history.replaceState(null, "", u);
+  };
 
   const rows = useMemo(
     () => (onlyIssues ? c.lines.filter((r) => Object.values(r.cells).some((x) => x.comparability !== "COMPARABLE") || Object.keys(r.alternatives).length) : c.lines),
@@ -40,6 +58,18 @@ function Compare() {
         }
       />
       <Questionnaire />
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <ViewTabs value={tab} onChange={pickTab} />
+        <details className="text-xs text-slate-700">
+          <summary className="cursor-pointer">Why no pie or line chart?</summary>
+          <p className="mt-1 max-w-md">Supplier totals are not parts of one whole, and five pies can&apos;t be compared accurately: the coverage bars show the same counts on one scale. Lines and suppliers are categories, not a time series, so a line chart would suggest a trend that isn&apos;t there. Award share is on the Award page.</p>
+        </details>
+      </div>
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)}>
+      {tab === "heatmap" && <HeatmapView c={c} rows={rows} onOpen={(s, l) => setOpen({ s, l })} />}
+      {tab === "coverage" && <CoverageView c={c} />}
+      {tab === "table" && (
+      <>
       {/* Bounded height so the supplier header stays in view while scrolling 30 lines. */}
       <div className="max-h-[calc(100vh-9rem)] overflow-auto rounded-lg border border-slate-200 bg-white" tabIndex={0} aria-label="Comparison grid, scrollable">
         <table className="w-full min-w-[1100px] table-fixed border-collapse text-sm">
@@ -117,9 +147,12 @@ function Compare() {
       <p className="mt-2 text-xs text-slate-600">
         Bold underlined = lowest comparable price from a supplier that passed qualification. A cheaper quote from a supplier that did not pass is tagged &ldquo;lowest, but not eligible&rdquo;. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
       </p>
+      </>
+      )}
+      </div>
       {/* Keyed by role too: a half-filled buyer form must not carry over into the finance view. */}
       {openCell && <CellDrawer key={openCell.supplierId + openCell.rfqLineId + role} cell={openCell} onClose={() => setOpen(null)} />}
-      {rows.length === 0 && <Button onClick={() => setOnlyIssues(false)}>Show all lines</Button>}
+      {rows.length === 0 && tab !== "coverage" && <Button onClick={() => setOnlyIssues(false)}>Show all lines</Button>}
     </div>
   );
 }
