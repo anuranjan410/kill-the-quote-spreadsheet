@@ -120,7 +120,7 @@ const compactScenario = (r: ScenarioResult, names: Record<string, string>) => ({
   eligibleSuppliers: r.eligibleSuppliers.map((s) => names[s]),
   excludedSuppliers: r.excludedSuppliers.map((e) => ({ supplier: names[e.supplierId], reason: e.reason })),
   supplierTotals: r.supplierTotals.map((s) => ({ supplier: names[s.supplierId], lines: s.lines, value: s.value })),
-  allocation: r.allocation.map((a) => ({ line: a.rfqLineId, supplier: names[a.supplierId], inrPerUnit: a.inrPerUnit, value: a.value, flag: a.comparability === "PARTIALLY_COMPARABLE" ? "caveat" : undefined, hypothetical: a.hypothetical || undefined, runnerUp: a.runnerUp ? `${names[a.runnerUp.supplierId]} ${a.runnerUp.inrPerUnit}` : undefined })),
+  allocation: r.allocation.map((a) => ({ line: a.rfqLineId, supplier: names[a.supplierId], inrPerUnit: a.inrPerUnit, value: a.value, flag: a.comparability === "PARTIALLY_COMPARABLE" ? "caveat" : undefined, hypothetical: a.hypothetical || undefined, runnerUp: a.runnerUp ? `${names[a.runnerUp.supplierId]} ${a.runnerUp.inrPerUnit}` : undefined, cheaperButNotUsed: a.passedOver.length ? a.passedOver.map((x) => `${names[x.supplierId]} ${x.inrPerUnit}: ${x.reason}`) : undefined })),
   unawardable: r.unawardable,
   capacityMoves: r.capacityMoves.map((m) => ({ ...m, from: names[m.from], to: names[m.to] })),
   capacityUse: r.capacityUse.map((c) => ({ ...c, supplierId: names[c.supplierId] })),

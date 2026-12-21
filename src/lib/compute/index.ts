@@ -45,6 +45,8 @@ export interface Cell {
   confidence: string | null;
   notes: string | null;
   moq: number | null;
+  /** Minimum order is above the RFQ quantity: the award skips this cell and says why. */
+  moqConflict: boolean;
   vendorDescription: string | null;
   formulaCheck: ExtractedLine["formulaCheck"];
   history: HistoryItem[];
@@ -142,6 +144,7 @@ function buildCell(
     confidence: null,
     notes: null,
     moq: null,
+    moqConflict: false,
     vendorDescription: null,
     formulaCheck: null,
     history,
@@ -298,6 +301,12 @@ function buildCell(
 
   if (review.length && status === "VERIFIED") status = "NEEDS_REVIEW";
   cell.caveats.push(...review);
+  // A minimum order above the RFQ quantity is a real constraint, not a footnote: this supplier can't be
+  // awarded the line as specified. Shown first, on every screen, so a cheaper-looking price explains itself.
+  if (cell.moq && cell.moq > line.qty && !blocked) {
+    cell.moqConflict = true;
+    cell.caveats.unshift(`Minimum order ${cell.moq.toLocaleString("en-IN")} is above the RFQ quantity ${line.qty.toLocaleString("en-IN")} ${line.uom}: not awardable as specified unless the buyer agrees to buy more or the supplier waives the MOQ`);
+  }
   cell.status = blocked && status === "VERIFIED" ? "NEEDS_REVIEW" : status;
   cell.reasons = reasons;
   cell.comparability = blocked || cell.inrPerUnit === null ? "BLOCKED" : cell.caveats.length ? "PARTIALLY_COMPARABLE" : "COMPARABLE";
@@ -429,6 +438,8 @@ export function compute(state: WorkspaceState): Computed {
       } else if (c.raw && c.status === "NEEDS_REVIEW") {
         exceptions.push({ id: `${s.id}/${row.line.id}`, severity: "review", supplierId: s.id, rfqLineId: row.line.id, type: "NEEDS_REVIEW", title: `${s.name} · ${row.line.id}: ${[...c.caveats].reverse().find((x) => !/^Freight|^Converted from USD at approved rate/.test(x)) ?? c.caveats[0] ?? "review"}`, detail: c.caveats.join("; "), actions: c.actions });
       }
+      if (c.moqConflict)
+        exceptions.push({ id: `${s.id}/${row.line.id}/moq`, severity: "review", supplierId: s.id, rfqLineId: row.line.id, type: "MOQ", title: `${s.name} · ${row.line.id}: minimum order ${c.moq!.toLocaleString("en-IN")} above RFQ quantity ${row.line.qty.toLocaleString("en-IN")}`, detail: `${c.caveats[0]}. Award scenarios pass over this quote. Ask the supplier to waive the MOQ if this price matters.`, actions: ["draft_question"] });
       if (alt && alt.comparability === "BLOCKED") {
         exceptions.push({ id: `${s.id}/${row.line.id}/alt`, severity: "blocking", supplierId: s.id, rfqLineId: row.line.id, type: "ALTERNATIVE", title: `${s.name} · ${row.line.id}: alternative specification offered`, detail: alt.reasons.join("; "), actions: alt.actions });
       }

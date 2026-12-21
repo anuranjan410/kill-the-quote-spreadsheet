@@ -30,6 +30,7 @@ export interface AllocationRow {
   caveats: string[];
   hypothetical: boolean;
   runnerUp: { supplierId: string; inrPerUnit: number } | null;
+  passedOver: { supplierId: string; inrPerUnit: number; reason: string }[];
 }
 
 export interface ScenarioResult {
@@ -80,7 +81,7 @@ function optionsFor(c: Computed, rfq: Rfq, lineIdx: number, suppliers: string[],
   for (const sid of suppliers) {
     const cell = row.cells[sid];
     if (!cell) continue;
-    if (cell.moq && cell.moq > row.line.qty) continue;
+    if (cell.moqConflict) continue;
     let price: number | null = null;
     let hypothetical = false;
     if (cell.comparability === "COMPARABLE" || (cell.comparability === "PARTIALLY_COMPARABLE" && p.includePartial)) {
@@ -172,7 +173,7 @@ function reasonUnawardable(c: Computed, i: number, suppliers: string[]): string 
   const parts = suppliers.map((s) => {
     const cell = row.cells[s];
     if (!cell?.raw) return `${s}: not quoted`;
-    if (cell.moq && cell.moq > row.line.qty) return `${s}: MOQ ${cell.moq} > qty ${row.line.qty}`;
+    if (cell.moqConflict) return `${s}: minimum order ${cell.moq!.toLocaleString("en-IN")} above qty ${row.line.qty.toLocaleString("en-IN")}`;
     return `${s}: ${cell.reasons[0] ?? cell.comparability}`;
   });
   return suppliers.length ? parts.join("; ") : "No eligible suppliers";
@@ -236,6 +237,11 @@ export function runScenario(c: Computed, rfq: Rfq, params: ScenarioParams = {}):
         caveats: o.cell.caveats,
         hypothetical: o.hypothetical,
         runnerUp: runner ? { supplierId: runner.supplierId, inrPerUnit: Math.round(runner.price * 100) / 100 } : null,
+        // Cheaper quotes from chosen suppliers that the award could not use, with the reason in words.
+        passedOver: chosen
+          .map((sid) => row.cells[sid])
+          .filter((x) => x && x.moqConflict && x.inrPerUnit !== null && x.inrPerUnit < o.price)
+          .map((x) => ({ supplierId: x.supplierId, inrPerUnit: x.inrPerUnit!, reason: `Minimum order ${x.moq!.toLocaleString("en-IN")} is above the RFQ quantity ${row.line.qty.toLocaleString("en-IN")}` })),
       };
     });
   const totalBeforeDiscounts = allocation.reduce((a, r) => a + r.value, 0);

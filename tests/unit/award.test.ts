@@ -52,6 +52,31 @@ describe("what-if FX after a rate is approved", () => {
   });
 });
 
+describe("minimum order above the RFQ quantity", () => {
+  // Northstar is cheapest on L03 (qty 12,000) but will only sell 20,000.
+  function moqState() {
+    const docs = [doc("n", "northstar", "2026-12-11"), doc("e", "ecoboard", "2026-12-12")];
+    const xs = [
+      extraction("n", "northstar", [line("L03", 15, { moq: 20000 })], passing("1,20,000 units")),
+      extraction("e", "ecoboard", [line("L03", 19)], passing("60,000")),
+    ];
+    return compute(state(docs, xs));
+  }
+  it("the cell says so first, is not plain comparable, and raises a review exception", () => {
+    const c = moqState();
+    const cell = c.lines.find((l) => l.line.id === "L03")!.cells.northstar;
+    expect(cell.moqConflict).toBe(true);
+    expect(cell.comparability).toBe("PARTIALLY_COMPARABLE");
+    expect(cell.caveats[0]).toMatch(/minimum order 20,000.*12,000/i);
+    expect(c.exceptions.some((e) => e.type === "MOQ" && e.supplierId === "northstar" && e.rfqLineId === "L03")).toBe(true);
+  });
+  it("the award passes over it and states why, with its price", () => {
+    const r = runScenario(moqState(), RFQ, { lines: ["L03"] });
+    expect(r.allocation[0].supplierId).toBe("ecoboard");
+    expect(r.allocation[0].passedOver).toEqual([expect.objectContaining({ supplierId: "northstar", inrPerUnit: 15, reason: expect.stringMatching(/minimum order 20,000/i) })]);
+  });
+});
+
 describe("award scenarios", () => {
   it("cheapest per line among qualified suppliers excludes the failed one", () => {
     const r = runScenario(scenarioState({ ecoCap: "60,000" }), RFQ, only3);
@@ -100,6 +125,6 @@ describe("award scenarios", () => {
     const docs = [doc("n", "northstar", "2026-12-11")];
     const c = compute(state(docs, [extraction("n", "northstar", [line("L14", 200, { moq: 5000 })], passing("1,00,000"))]));
     const r = runScenario(c, RFQ, { lines: ["L14"] });
-    expect(r.unawardable[0].reason).toMatch(/MOQ 5000 > qty 2000/);
+    expect(r.unawardable[0].reason).toMatch(/minimum order 5,000 above qty 2,000/);
   });
 });

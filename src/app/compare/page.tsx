@@ -57,7 +57,8 @@ function Compare() {
             {rows.map((r) => {
               // "Lowest" only counts suppliers that passed qualification; a cheaper ineligible quote gets a separate tag.
               const usable = sups.map((s) => ({ s, x: r.cells[s.supplier.id] })).filter(({ x }) => x.comparability !== "BLOCKED" && x.inrPerUnit !== null);
-              const eligible = usable.filter(({ s }) => s.qualification.status === "PASS");
+              // A quote whose minimum order exceeds the RFQ quantity can't be awarded, so it can't be "lowest" either.
+              const eligible = usable.filter(({ s, x }) => s.qualification.status === "PASS" && !x.moqConflict);
               const min = eligible.length ? Math.min(...eligible.map(({ x }) => x.inrPerUnit!)) : null;
               const minAll = usable.length ? Math.min(...usable.map(({ x }) => x.inrPerUnit!)) : null;
               return (
@@ -72,7 +73,7 @@ function Compare() {
                     const cell = r.cells[s.supplier.id];
                     const alt = r.alternatives[s.supplier.id];
                     const notQuoted = !cell.raw;
-                    const eligibleSup = s.qualification.status === "PASS";
+                    const eligibleSup = s.qualification.status === "PASS" && !cell.moqConflict;
                     const best = eligibleSup && min !== null && cell.inrPerUnit === min && cell.comparability !== "BLOCKED";
                     const cheapestIneligible = !eligibleSup && minAll !== null && cell.inrPerUnit === minAll && cell.comparability !== "BLOCKED" && (min === null || minAll < min);
                     return (
@@ -87,7 +88,7 @@ function Compare() {
                             {notQuoted ? "not quoted" : cell.inrPerUnit !== null ? inr(cell.inrPerUnit) : "blocked"}
                           </span>
                           {cell.comparability === "BLOCKED" && cell.inrPerUnit !== null && <span className="ml-1 text-xs">(excluded)</span>}
-                          {cheapestIneligible && <span className="ml-1 text-xs">(lowest, but not eligible)</span>}
+                          {cheapestIneligible && <span className="ml-1 text-xs">{cell.moqConflict ? "(lowest, but MOQ above qty)" : "(lowest, but not eligible)"}</span>}
                           {alt && <span className="ml-1 rounded bg-teal-200 px-1 text-xs text-teal-900">alt</span>}
                           {cell.buyerDecision && <span className="ml-1 text-xs text-blue-700" title={cell.buyerDecision}>●</span>}
                           <div className="truncate text-xs">{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>

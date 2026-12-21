@@ -192,7 +192,14 @@ function Award() {
                         <td className="px-3 py-1.5 text-right tabular">{inr(a.inrPerUnit)}</td>
                         <td className="px-3 py-1.5 text-right tabular">{a.qty.toLocaleString("en-IN")}</td>
                         <td className="px-3 py-1.5 text-right tabular">{inr(a.value, 0)}</td>
-                        <td className="px-3 py-1.5 text-slate-600">{a.runnerUp ? `${name(a.runnerUp.supplierId)} ${inr(a.runnerUp.inrPerUnit)}` : "—"}</td>
+                        <td className="px-3 py-1.5 text-slate-600">
+                          {a.runnerUp ? `${name(a.runnerUp.supplierId)} ${inr(a.runnerUp.inrPerUnit)}` : "No other eligible quote"}
+                          {a.passedOver.map((x) => (
+                            <div key={x.supplierId} className="text-xs text-amber-900">
+                              Cheaper but not used: {name(x.supplierId)} {inr(x.inrPerUnit)}. {x.reason}.
+                            </div>
+                          ))}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
