@@ -30,3 +30,10 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+.vercel/
+*.tsbuildinfo
+*.pem
+npm-debug.log*
+.local-store/
+
