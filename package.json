@@ -6,12 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "generate:data": "tsx scripts/generate/index.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "exceljs": "^4.4.0",
-    "javascript-lp-solver": "^1.2.0",
     "mailparser": "^3.15.7",
     "mammoth": "^1.13.1",
     "nanoid": "^6.0.2",
@@ -26,12 +28,20 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^22.20.8",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "docx": "^9.18.0",
+    "dotenv": "^18.0.10",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "pdfkit": "^0.21.0",
+    "playwright": "^1.66.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }
