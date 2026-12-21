@@ -1,0 +1,62 @@
+[
+  {
+    "supplierId": "zenith",
+    "filename": "01_Zenith_quote_email.eml",
+    "mime": "message/rfc822",
+    "receivedAt": "2026-12-12T10:14:22+05:30"
+  },
+  {
+    "supplierId": "northstar",
+    "filename": "Northstar_Quotation_KHA-Dec26.xlsx",
+    "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "receivedAt": "2026-12-13T09:12:00+05:30"
+  },
+  {
+    "supplierId": "northstar",
+    "filename": "Northstar_ISO9001_Certificate.pdf",
+    "mime": "application/pdf",
+    "receivedAt": "2026-12-13T09:12:00+05:30"
+  },
+  {
+    "supplierId": "primecorr",
+    "filename": "PrimeCorr_Quotation_PC-Q-8812.pdf",
+    "mime": "application/pdf",
+    "receivedAt": "2026-12-13T12:02:00+05:30"
+  },
+  {
+    "supplierId": "primecorr",
+    "filename": "PrimeCorr_ISO9001_Certificate.pdf",
+    "mime": "application/pdf",
+    "receivedAt": "2026-12-13T12:02:00+05:30"
+  },
+  {
+    "supplierId": "ecoboard",
+    "filename": "EcoBoard_Offer_Kaveri.docx",
+    "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "receivedAt": "2026-12-14T15:48:00+05:30"
+  },
+  {
+    "supplierId": "ecoboard",
+    "filename": "EcoBoard_ISO9001_Certificate.pdf",
+    "mime": "application/pdf",
+    "receivedAt": "2026-12-14T15:48:00+05:30"
+  },
+  {
+    "supplierId": "zenith",
+    "filename": "02_Zenith_revised_quote.eml",
+    "mime": "message/rfc822",
+    "receivedAt": "2026-12-14T16:40:05+05:30"
+  },
+  {
+    "supplierId": "zenith",
+    "filename": "03_Zenith_clarification.eml",
+    "mime": "message/rfc822",
+    "receivedAt": "2026-12-15T11:05:41+05:30"
+  },
+  {
+    "supplierId": "metropack",
+    "filename": "MetroPack_RateCard_photo.jpg",
+    "mime": "image/jpeg",
+    "receivedAt": "2026-12-15T18:27:00+05:30"
+  }
+]

@@ -2,9 +2,9 @@
 // and a stale cached formula result on L05.
 import ExcelJS from "exceljs";
 import path from "node:path";
-import { RFQ_LINES, supplierDir, writeOut, type PriceTable, lineById, uomSingular } from "./common.mts";
-import { certificatePdf } from "./certs.mts";
-import { MIME, perUnit, type LineTruth, type SupplierBuild } from "./truth.mts";
+import { RFQ_LINES, normalizeZip, supplierDir, writeOut, type PriceTable, lineById, uomSingular } from "./common.mjs";
+import { certificatePdf } from "./certs.mjs";
+import { MIME, perUnit, type LineTruth, type SupplierBuild } from "./truth.mjs";
 
 const DESC: Record<string, string> = {
   L01: "Brown box 3 ply 300x200x150 mm",
@@ -154,7 +154,7 @@ export async function buildNorthstar(t: PriceTable): Promise<SupplierBuild> {
   termRows.forEach(([k, v], i) => (ts.getRow(i + 2).values = [k, v]));
 
   const xlsxName = "Northstar_Quotation_KHA-Dec26.xlsx";
-  writeOut(path.join(dir, xlsxName), Buffer.from(await wb.xlsx.writeBuffer()));
+  writeOut(path.join(dir, xlsxName), await normalizeZip(Buffer.from(await wb.xlsx.writeBuffer()), "2026-12-13T03:35:00Z"));
 
   const certName = "Northstar_ISO9001_Certificate.pdf";
   writeOut(

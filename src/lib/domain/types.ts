@@ -168,6 +168,7 @@ export interface Extraction {
   answers: ExtractedAnswer[];
   certificates: Certificate[];
   suspicious: SuspiciousContent[];
+  notQuoted: { rfqLineId: string; reason: string; evidence: Evidence | null }[];
   warnings: string[]; // post-validation warnings (dropped ids, duplicates…)
 }
 

@@ -2,8 +2,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RFQ, RFQ_LINES } from "../../src/lib/seed/rfq.ts";
-import { HISTORICAL_CONTRACTS, SUPPLIERS } from "../../src/lib/seed/suppliers.ts";
+import { RFQ, RFQ_LINES } from "../../src/lib/seed/rfq.js";
+import { HISTORICAL_CONTRACTS, SUPPLIERS } from "../../src/lib/seed/suppliers.js";
 
 export { RFQ, RFQ_LINES, HISTORICAL_CONTRACTS, SUPPLIERS };
 export type RfqLine = (typeof RFQ_LINES)[number];
@@ -24,6 +24,29 @@ export function supplierDir(id: string): string {
 export function writeOut(file: string, data: Buffer | string): void {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, data);
+}
+
+/**
+ * Make an OOXML (xlsx/docx) zip byte-deterministic: fixed entry timestamps and fixed
+ * core.xml created/modified dates. jszip is a dependency of exceljs and docx.
+ */
+export async function normalizeZip(buf: Buffer, isoDate: string): Promise<Buffer> {
+  const JSZip = (await import("jszip")).default;
+  const src = await JSZip.loadAsync(buf);
+  const out = new JSZip();
+  const date = new Date(isoDate);
+  for (const name of Object.keys(src.files).sort()) {
+    const f = src.files[name];
+    if (f.dir) continue;
+    let data: Uint8Array | string = await f.async("uint8array");
+    if (name === "docProps/core.xml") {
+      data = Buffer.from(data).toString("utf8")
+        .replace(/(<dcterms:created[^>]*>)[^<]*/, `$1${date.toISOString().replace(/\.\d{3}Z$/, "Z")}`)
+        .replace(/(<dcterms:modified[^>]*>)[^<]*/, `$1${date.toISOString().replace(/\.\d{3}Z$/, "Z")}`);
+    }
+    out.file(name, data, { date, createFolders: false });
+  }
+  return Buffer.from(await out.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } }));
 }
 
 export function mulberry32(seed: number): () => number {
