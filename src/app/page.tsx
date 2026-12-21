@@ -1,69 +1,188 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Badge, Button, Card, PageTitle, docTone, qualTone, Ready } from "@/components/ui";
+import { inrBig, when, useWorkspace } from "@/components/workspace";
+
+const FORMAT: Record<string, string> = {
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
+  "application/pdf": "PDF",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word",
+  "image/jpeg": "Photo",
+  "image/png": "Photo",
+  "message/rfc822": "Email",
+};
+
+function Inbox() {
+  const { view, api, refresh } = useWorkspace();
+  const [auto, setAuto] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const triggered = useRef(new Set<string>());
+
+  const docs = view!.documents;
+  const todo = docs.filter((d) => d.status === "received" || d.status === "failed");
+  const working = docs.filter((d) => d.status === "queued" || d.status === "processing").length;
+  const done = docs.filter((d) => d.status === "extracted").length;
+
+  async function process(ids: string[], force = false) {
+    for (const id of ids) triggered.current.add(id);
+    await Promise.all(ids.map((id) => api(`/api/documents/${encodeURIComponent(id)}/process`, { force }).catch((e) => setMsg((e as Error).message))));
+    await refresh();
+  }
+
+  // Attachments found inside emails appear as new documents; read them too while "Process all" is on.
+  useEffect(() => {
+    if (!auto) return;
+    const next = docs.filter((d) => d.status === "received" && !triggered.current.has(d.id)).map((d) => d.id);
+    if (next.length) process(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, docs]);
+
+  async function reset() {
+    if (!window.confirm("Reset the demo? This clears all buyer decisions, approvals and the ledger, and puts the original supplier files back in the inbox. Extraction results are cached, so re-processing is quick.")) return;
+    triggered.current.clear();
+    setAuto(false);
+    await api("/api/reset", {});
+    await refresh();
+  }
+
+  const rfq = view!.rfq;
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div>
+      <PageTitle
+        title={rfq.title}
+        sub={
+          <>
+            {rfq.id} · {rfq.buyerOrg} · {rfq.lines.length} lines · {rfq.questions.length} questions ({rfq.questions.filter((q) => q.mandatory).length} mandatory) · closed {rfq.closesAt} · quantities cover {rfq.deliveryMonths} months
+          </>
+        }
+        right={
+          <>
+            <span className="text-sm text-slate-600" aria-live="polite">
+              {done}/{docs.length} documents read{working ? ` · ${working} reading now…` : ""}
+            </span>
+            <Button
+              kind="primary"
+              disabled={!todo.length && !working}
+              onClick={() => {
+                setAuto(true);
+                process(todo.map((d) => d.id));
+              }}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+              {working ? "Reading…" : todo.length ? `Process all (${todo.length})` : "All processed"}
+            </Button>
+            <Button kind="ghost" onClick={reset}>Reset demo</Button>
+          </>
+        }
+      />
+      {msg && <p role="alert" className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800">{msg}</p>}
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {view!.computed.suppliers.map((s) => (
+          <Card key={s.supplier.id} className="flex flex-col p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="font-semibold">{s.supplier.name}</h2>
+                <p className="text-xs text-slate-500">{s.supplier.contactName} · {s.supplier.city}</p>
+              </div>
+              <Badge tone={qualTone(s.qualification.status)} title="Result of the mandatory questionnaire">{s.qualification.status.replace("_", " ")}</Badge>
+            </div>
+
+            <ul className="mt-3 space-y-1.5">
+              {s.documents.map((d) => {
+                const doc = docs.find((x) => x.id === d.id);
+                const meta = view!.extractionsMeta[d.id];
+                return (
+                  <li key={d.id} className={d.parentId ? "ml-4" : ""}>
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="w-12 shrink-0 text-xs text-slate-500">{d.parentId ? "↳ att." : FORMAT[doc?.mime ?? ""] ?? "File"}</span>
+                      <a className="truncate text-blue-700 hover:underline" href={`/api/documents/${encodeURIComponent(d.id)}/file`} target="_blank" rel="noreferrer" title="Open the original file">
+                        {d.filename}
+                      </a>
+                      <Badge tone={docTone(d.status)}>{d.status === "processing" ? "reading…" : d.status}</Badge>
+                      {(d.status === "failed" || d.status === "extracted") && (
+                        <Button small kind="ghost" title={d.status === "failed" ? "Try again" : "Read again (uses the cache unless the file changed)"} onClick={() => process([d.id], true)}>
+                          ↻
+                        </Button>
+                      )}
+                    </div>
+                    {meta && <p className="ml-14 text-xs text-slate-500">{meta.summary}</p>}
+                    {d.error && <p className="ml-14 text-xs text-rose-700">{d.error}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="mt-auto pt-3">
+              <p className="text-sm">
+                <span className="font-semibold tabular">{s.linesIncluded ? inrBig(s.comparableValue) : "—"}</span>{" "}
+                <span className="text-slate-600">comparable value</span>
+              </p>
+              <p className="text-xs text-slate-600">{s.coverageLine}</p>
+              <div className="mt-2 flex flex-wrap gap-1">
+                <Badge tone="green">{s.coverage.comparable} comparable</Badge>
+                {s.coverage.partial > 0 && <Badge tone="amber">{s.coverage.partial} with caveat</Badge>}
+                {s.coverage.blocked > 0 && <Badge tone="red">{s.coverage.blocked} blocked</Badge>}
+                {s.coverage.notQuoted > 0 && <Badge tone="grey">{s.coverage.notQuoted} not quoted</Badge>}
+                {s.coverage.alternatives > 0 && <Badge tone="violet">{s.coverage.alternatives} alternative</Badge>}
+                {s.suspicious.length > 0 && <Badge tone="red" title="Text inside the document tried to instruct the AI. It was ignored.">⚠ instruction-like text ignored</Badge>}
+                {s.gstAnomaly && <Badge tone="amber" title={s.gstAnomaly}>GST note</Badge>}
+              </div>
+              {s.qualification.checks.filter((c) => c.mandatory && c.result !== "PASS").length > 0 && (
+                <ul className="mt-2 space-y-0.5 text-xs text-slate-700">
+                  {s.qualification.checks
+                    .filter((c) => c.mandatory && c.result !== "PASS")
+                    .map((c) => (
+                      <li key={c.questionId}>
+                        <Badge tone={qualTone(c.result)}>{c.questionId}</Badge> {c.reason}
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <Card className="p-4">
+          <h2 className="font-semibold">How this works</h2>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+            <li>Claude ({view!.model}) reads each file and copies every value exactly as written, with where it found it.</li>
+            <li>Code checks each quoted snippet really exists at that cell, paragraph, line or page, and re-computes Excel formulas.</li>
+            <li>Code converts everything to ₹ per RFQ unit. Anything it can&apos;t convert safely is blocked, not guessed.</li>
+            <li>You resolve the <Link className="text-blue-700 underline" href="/exceptions">exceptions</Link>, ask the <Link className="text-blue-700 underline" href="/analyst">analyst</Link>, then submit an <Link className="text-blue-700 underline" href="/award">award</Link> for approval.</li>
+          </ol>
+        </Card>
+        <Card className="p-4">
+          <h2 className="font-semibold">Outbox <span className="text-sm font-normal text-slate-500">(stub: nothing is sent)</span></h2>
+          {view!.outbox.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-600">No messages yet. Clarification drafts and RFx releases land here.</p>
+          ) : (
+            <ul className="mt-2 max-h-64 space-y-2 overflow-auto text-sm">
+              {[...view!.outbox].reverse().map((m) => (
+                <li key={m.id} className="rounded-md border border-slate-200 p-2">
+                  <details>
+                    <summary className="cursor-pointer">
+                      <Badge tone={m.kind === "clarification" ? "amber" : "blue"}>{m.kind === "clarification" ? "clarification" : "RFx"}</Badge> <b>{m.subject}</b> → {m.to} <span className="text-xs text-slate-500">{when(m.createdAt)}</span>
+                    </summary>
+                    <pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-slate-700">{m.body}</pre>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Ready>
+      <Inbox />
+    </Ready>
   );
 }

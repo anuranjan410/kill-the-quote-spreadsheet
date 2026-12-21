@@ -166,7 +166,7 @@ function buildCell(
     return base;
   }
 
-  let line_ = cand?.line ?? null;
+  const line_ = cand?.line ?? null;
   const cell = base;
   if (line_) {
     cell.evidence = line_.evidence;

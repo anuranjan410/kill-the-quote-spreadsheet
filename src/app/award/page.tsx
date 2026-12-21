@@ -1,0 +1,239 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { ScenarioParams, ScenarioResult } from "@/lib/award/scenarios";
+import { Badge, Button, Card, PageTitle, qualTone, Ready } from "@/components/ui";
+import { inr, inrBig, supplierName, useWorkspace, when } from "@/components/workspace";
+
+function Award() {
+  const { view, api, refresh, role, actor } = useWorkspace();
+  const [p, setP] = useState<ScenarioParams>({ qualification: "pass_only", applyCapacity: true, includePartial: true, maxSuppliers: null, excludeSuppliers: [] });
+  const [r, setR] = useState<ScenarioResult | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [gate, setGate] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [ack, setAck] = useState(false);
+  const [comment, setComment] = useState<Record<string, string>>({});
+  const name = (id: string) => supplierName(view, id);
+  const inputHash = view!.computed.inputHash;
+
+  const run = useCallback(async (params: ScenarioParams) => {
+    setErr(null);
+    setGate([]);
+    try {
+      setR(await api<ScenarioResult>("/api/award", { action: "run", params }));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }, [api]);
+  useEffect(() => {
+    // Fetch a fresh scenario whenever the comparison data changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    run(p);
+    // re-run when the underlying data changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inputHash]);
+
+  const set = (patch: Partial<ScenarioParams>) => {
+    const n = { ...p, ...patch };
+    setP(n);
+    run(n);
+  };
+
+  async function submit() {
+    setErr(null);
+    setGate([]);
+    try {
+      await api("/api/award", { action: "submit", params: p, note, exclusionsAcknowledged: ack });
+      setNote("");
+      setAck(false);
+      await refresh();
+    } catch (e) {
+      const d = (e as Error & { data?: { gate?: string[] } }).data;
+      if (d?.gate) setGate(d.gate);
+      else setErr((e as Error).message);
+    }
+  }
+  async function decide(id: string, decision: "APPROVED" | "REJECTED") {
+    setErr(null);
+    try {
+      await api("/api/award", { action: "decide", id, decision, comment: comment[id] ?? "" });
+      await refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  const clean = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== null && !(Array.isArray(v) && !v.length)));
+  const exportUrl = `/api/export?params=${encodeURIComponent(JSON.stringify(clean))}`;
+  const field = "rounded-md border border-slate-300 bg-white px-2 py-1 text-sm";
+
+  return (
+    <div>
+      <PageTitle title="Award scenarios" sub="Code builds each scenario: cheapest eligible quote per line, then moves volume where a supplier's monthly capacity runs out, then (optionally) the best set of at most N suppliers. Humans submit and approve." right={<a href={exportUrl} className="rounded-md bg-white px-3 py-1.5 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-50">Download this scenario (Excel)</a>} />
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+        <Card className="h-fit space-y-3 p-4 text-sm">
+          <label className="flex flex-col gap-1">
+            Who is eligible
+            <select className={field} value={p.qualification} onChange={(e) => set({ qualification: e.target.value as ScenarioParams["qualification"] })}>
+              <option value="pass_only">Only suppliers who passed the questionnaire</option>
+              <option value="pass_and_review">Passed or still under review</option>
+              <option value="any">Everyone (ignore questionnaire)</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend className="mb-1">Exclude suppliers</legend>
+            {view!.computed.suppliers.map((s) => (
+              <label key={s.supplier.id} className="flex items-center gap-2">
+                <input type="checkbox" checked={p.excludeSuppliers?.includes(s.supplier.id) ?? false} onChange={(e) => set({ excludeSuppliers: e.target.checked ? [...(p.excludeSuppliers ?? []), s.supplier.id] : (p.excludeSuppliers ?? []).filter((x) => x !== s.supplier.id) })} />
+                {s.supplier.name} <Badge tone={qualTone(s.qualification.status)}>{s.qualification.status.replace("_", " ")}</Badge>
+              </label>
+            ))}
+          </fieldset>
+          <label className="flex flex-col gap-1">
+            At most this many suppliers
+            <select className={field} value={p.maxSuppliers ?? ""} onChange={(e) => set({ maxSuppliers: e.target.value ? parseInt(e.target.value, 10) : null })}>
+              <option value="">No limit (split freely)</option>
+              {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={p.applyCapacity ?? true} onChange={(e) => set({ applyCapacity: e.target.checked })} /> Respect stated monthly capacity</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={p.includePartial ?? true} onChange={(e) => set({ includePartial: e.target.checked })} /> Include amber prices (with caveats)</label>
+          <label className="flex flex-col gap-1">
+            Freight allowance for &quot;freight extra&quot; suppliers (%)
+            <input className={field} inputMode="decimal" placeholder="none" value={p.freightAllowancePct ?? ""} onChange={(e) => set({ freightAllowancePct: e.target.value ? parseFloat(e.target.value) : null })} />
+          </label>
+          <details>
+            <summary className="cursor-pointer text-slate-600">What-ifs (can&apos;t be submitted)</summary>
+            <div className="mt-2 space-y-2">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={p.applyConditionalDiscounts ?? false} onChange={(e) => set({ applyConditionalDiscounts: e.target.checked })} /> Apply conditional discounts if their condition is met</label>
+              <label className="flex flex-col gap-1">
+                Hypothetical ₹ per USD (unapproved)
+                <input className={field} inputMode="decimal" placeholder="none" value={p.hypotheticalUsdInr ?? ""} onChange={(e) => set({ hypotheticalUsdInr: e.target.value ? parseFloat(e.target.value) : null })} />
+              </label>
+            </div>
+          </details>
+        </Card>
+
+        <div className="space-y-4">
+          {err && <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800">{err}</p>}
+          {r && (
+            <>
+              <Card className="p-4">
+                <div className="flex flex-wrap items-baseline gap-3">
+                  <p className="text-2xl font-semibold tabular">{inrBig(r.total)}</p>
+                  {r.hypothetical && <Badge tone="violet">HYPOTHETICAL</Badge>}
+                  {r.infeasible.length > 0 && <Badge tone="red">infeasible</Badge>}
+                </div>
+                <p className="text-sm text-slate-700">{r.coverageLine}</p>
+                <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+                  {r.supplierTotals.map((s) => (
+                    <div key={s.supplierId} className="rounded-md bg-slate-50 p-2">
+                      <p className="font-medium">{name(s.supplierId)}</p>
+                      <p className="tabular">{inrBig(s.value)} · {s.lines} lines</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-3 text-sm text-slate-700">
+                  <p className="font-medium">Compared with</p>
+                  <ul className="list-disc pl-5">
+                    {r.baselines.bestSingleSupplier && <li>Best single supplier: {name(r.baselines.bestSingleSupplier.supplierId)} {inrBig(r.baselines.bestSingleSupplier.total)} ({r.baselines.bestSingleSupplier.linesCovered} lines)</li>}
+                    {r.baselines.cheapestPerLineNoCapacity !== null && <li>Cheapest per line ignoring capacity: {inrBig(r.baselines.cheapestPerLineNoCapacity)}</li>}
+                    {r.baselines.lastYearRatesOnAwardedLines && <li>Last year&apos;s contract rates on the same lines ({r.baselines.lastYearRatesOnAwardedLines.contractRef}): {inrBig(r.baselines.lastYearRatesOnAwardedLines.total)} over {r.baselines.lastYearRatesOnAwardedLines.lines} lines</li>}
+                  </ul>
+                </div>
+                {(r.excludedSuppliers.length > 0 || r.unawardable.length > 0 || r.capacityMoves.length > 0 || r.notes.length > 0 || r.infeasible.length > 0) && (
+                  <div className="mt-3 space-y-1 text-sm">
+                    {r.excludedSuppliers.map((e) => <p key={e.supplierId} className="text-slate-700">✕ {name(e.supplierId)} not eligible: {e.reason}</p>)}
+                    {r.unawardable.map((u) => <p key={u.rfqLineId} className="text-rose-800">⛔ {u.rfqLineId} cannot be awarded: {u.reason}</p>)}
+                    {r.capacityMoves.map((m, i) => <p key={i} className="text-amber-900">↪ {m.rfqLineId} moved {name(m.from)} → {name(m.to)} (+{inr(m.extraCost, 0)}): {m.reason}</p>)}
+                    {r.infeasible.map((x) => <p key={x} className="text-rose-800">⛔ {x}</p>)}
+                    {r.discounts.map((d, i) => <p key={i} className="text-slate-700">% {name(d.supplierId)}: {d.note}</p>)}
+                    {r.notes.map((n) => <p key={n} className="text-slate-600">ℹ {n}</p>)}
+                  </div>
+                )}
+              </Card>
+
+              <Card className="overflow-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-100 text-left">
+                    <tr><th className="px-3 py-2">Line</th><th className="px-3 py-2">Awarded to</th><th className="px-3 py-2 text-right">₹ / unit</th><th className="px-3 py-2 text-right">Qty</th><th className="px-3 py-2 text-right">Value</th><th className="px-3 py-2">Runner-up</th></tr>
+                  </thead>
+                  <tbody>
+                    {r.allocation.map((a) => (
+                      <tr key={a.rfqLineId} className="border-t border-slate-100">
+                        <td className="px-3 py-1.5"><b>{a.rfqLineId}</b> {a.description}</td>
+                        <td className="px-3 py-1.5">{name(a.supplierId)} {a.comparability === "PARTIALLY_COMPARABLE" && <Badge tone="amber" title={a.caveats.join("; ")}>caveat</Badge>} {a.hypothetical && <Badge tone="violet">hypothetical</Badge>}</td>
+                        <td className="px-3 py-1.5 text-right tabular">{inr(a.inrPerUnit)}</td>
+                        <td className="px-3 py-1.5 text-right tabular">{a.qty.toLocaleString("en-IN")}</td>
+                        <td className="px-3 py-1.5 text-right tabular">{inr(a.value, 0)}</td>
+                        <td className="px-3 py-1.5 text-slate-600">{a.runnerUp ? `${name(a.runnerUp.supplierId)} ${inr(a.runnerUp.inrPerUnit)}` : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+
+              <Card className="p-4">
+                <h2 className="font-semibold">Submit for approval</h2>
+                <p className="text-sm text-slate-600">Submitted as {actor}. A Finance approver must approve. If any data changes after submission, the award is marked stale and can&apos;t be approved.</p>
+                {r.unawardable.length > 0 && (
+                  <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I acknowledge {r.unawardable.length} line(s) are excluded from this award</label>
+                )}
+                <div className="mt-2 flex gap-2">
+                  <input aria-label="Note for the approver" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the approver (why this scenario)" className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                  <Button kind="primary" disabled={role !== "buyer" || note.trim().length < 3} title={role !== "buyer" ? "Switch to the buyer role to submit" : undefined} onClick={submit}>Submit</Button>
+                </div>
+                {gate.length > 0 && (
+                  <div role="alert" className="mt-2 rounded-md bg-rose-50 p-2 text-sm text-rose-800">
+                    <p className="font-medium">Can&apos;t submit yet:</p>
+                    <ul className="list-disc pl-5">{gate.map((g) => <li key={g}>{g}</li>)}</ul>
+                  </div>
+                )}
+              </Card>
+            </>
+          )}
+
+          {view!.awards.length > 0 && (
+            <Card className="p-4">
+              <h2 className="font-semibold">Submitted awards</h2>
+              <ul className="mt-2 space-y-3">
+                {[...view!.awards].reverse().map((a) => {
+                  const stale = a.status === "PENDING_APPROVAL" && a.inputHash !== inputHash;
+                  return (
+                    <li key={a.id} className="rounded-md border border-slate-200 p-3 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <b className="tabular">{inrBig(a.total)}</b>
+                        <Badge tone={a.status === "APPROVED" ? "green" : a.status === "REJECTED" ? "red" : "amber"}>{a.status.replace("_", " ")}</Badge>
+                        {stale && <Badge tone="red" title="Data changed after submission">STALE</Badge>}
+                        <span className="text-slate-600">{a.allocation.length} lines · {a.excluded.length} excluded · by {a.submittedBy} · {when(a.submittedAt)}</span>
+                      </div>
+                      <p className="mt-1 text-slate-700">“{a.note}”</p>
+                      {a.decidedBy && <p className="text-slate-600">{a.status.toLowerCase()} by {a.decidedBy} · {when(a.decidedAt)} · “{a.comment}”</p>}
+                      {a.status === "PENDING_APPROVAL" && role === "approver" && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <input aria-label="Approval comment" value={comment[a.id] ?? ""} onChange={(e) => setComment({ ...comment, [a.id]: e.target.value })} placeholder="Comment" className="flex-1 rounded-md border border-slate-300 px-2 py-1" />
+                          <Button kind="primary" disabled={(comment[a.id] ?? "").trim().length < 3} onClick={() => decide(a.id, "APPROVED")}>Approve</Button>
+                          <Button kind="danger" disabled={(comment[a.id] ?? "").trim().length < 3} onClick={() => decide(a.id, "REJECTED")}>Reject</Button>
+                        </div>
+                      )}
+                      {a.status === "PENDING_APPROVAL" && role !== "approver" && <p className="mt-1 text-xs text-slate-500">Switch to &quot;Amit · Finance approver&quot; (top right) to decide.</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Ready>
+      <Award />
+    </Ready>
+  );
+}
