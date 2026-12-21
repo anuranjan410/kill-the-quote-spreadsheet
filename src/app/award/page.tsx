@@ -14,6 +14,15 @@ function Award() {
   const [note, setNote] = useState("");
   const [ack, setAck] = useState(false);
   const [comment, setComment] = useState<Record<string, string>>({});
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
+  // Numeric what-if inputs: validate here so the buyer sees a plain message, not a schema error.
+  const numberField = (key: "freightAllowancePct" | "hypotheticalUsdInr", raw: string, min: number, max: number, label: string) => {
+    if (!raw.trim()) { setFieldErr((f) => ({ ...f, [key]: "" })); set({ [key]: null }); return; }
+    const v = /^\s*\d+(\.\d+)?\s*$/.test(raw) ? parseFloat(raw) : NaN;
+    if (Number.isNaN(v) || v < min || v > max) { setFieldErr((f) => ({ ...f, [key]: `${label}: enter a number from ${min} to ${max}.` })); return; }
+    setFieldErr((f) => ({ ...f, [key]: "" }));
+    set({ [key]: v });
+  };
   const name = (id: string) => supplierName(view, id);
   const inputHash = view!.computed.inputHash;
 
@@ -77,14 +86,14 @@ function Award() {
             Who is eligible
             <select className={field} value={p.qualification} onChange={(e) => set({ qualification: e.target.value as ScenarioParams["qualification"] })}>
               <option value="pass_only">Only suppliers who passed the questionnaire</option>
-              <option value="pass_and_review">Passed or still under review</option>
-              <option value="any">Everyone (ignore questionnaire)</option>
+              <option value="pass_and_review">Passed or still under review (what-if only)</option>
+              <option value="any">Everyone, ignore questionnaire (what-if only)</option>
             </select>
           </label>
           <fieldset>
             <legend className="mb-1">Exclude suppliers</legend>
             {view!.computed.suppliers.map((s) => (
-              <label key={s.supplier.id} className="flex items-center gap-2">
+              <label key={s.supplier.id} className="flex min-h-7 items-center gap-2">
                 <input type="checkbox" checked={p.excludeSuppliers?.includes(s.supplier.id) ?? false} onChange={(e) => set({ excludeSuppliers: e.target.checked ? [...(p.excludeSuppliers ?? []), s.supplier.id] : (p.excludeSuppliers ?? []).filter((x) => x !== s.supplier.id) })} />
                 {s.supplier.name} <Badge tone={qualTone(s.qualification.status)}>{s.qualification.status.replace("_", " ")}</Badge>
               </label>
@@ -97,19 +106,21 @@ function Award() {
               {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={p.applyCapacity ?? true} onChange={(e) => set({ applyCapacity: e.target.checked })} /> Respect stated monthly capacity</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={p.includePartial ?? true} onChange={(e) => set({ includePartial: e.target.checked })} /> Include amber prices (with caveats)</label>
+          <label className="flex min-h-7 items-center gap-2"><input type="checkbox" checked={p.applyCapacity ?? true} onChange={(e) => set({ applyCapacity: e.target.checked })} /> Respect stated monthly capacity</label>
+          <label className="flex min-h-7 items-center gap-2"><input type="checkbox" checked={p.includePartial ?? true} onChange={(e) => set({ includePartial: e.target.checked })} /> Include amber prices (with caveats)</label>
           <label className="flex flex-col gap-1">
             Freight allowance for &quot;freight extra&quot; suppliers (%)
-            <input className={field} inputMode="decimal" placeholder="none" value={p.freightAllowancePct ?? ""} onChange={(e) => set({ freightAllowancePct: e.target.value ? parseFloat(e.target.value) : null })} />
+            <input className={field} inputMode="decimal" placeholder="none (0–30)" defaultValue={p.freightAllowancePct ?? ""} aria-invalid={!!fieldErr.freightAllowancePct} aria-describedby="freight-err" onChange={(e) => numberField("freightAllowancePct", e.target.value, 0, 30, "Freight allowance")} />
+            {fieldErr.freightAllowancePct && <span id="freight-err" role="alert" className="text-xs text-rose-700">{fieldErr.freightAllowancePct}</span>}
           </label>
           <details>
             <summary className="cursor-pointer text-slate-600">What-ifs (can&apos;t be submitted)</summary>
             <div className="mt-2 space-y-2">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={p.applyConditionalDiscounts ?? false} onChange={(e) => set({ applyConditionalDiscounts: e.target.checked })} /> Apply conditional discounts if their condition is met</label>
+              <label className="flex min-h-7 items-center gap-2"><input type="checkbox" checked={p.applyConditionalDiscounts ?? false} onChange={(e) => set({ applyConditionalDiscounts: e.target.checked })} /> Apply conditional discounts if their condition is met</label>
               <label className="flex flex-col gap-1">
                 Hypothetical ₹ per USD (unapproved)
-                <input className={field} inputMode="decimal" placeholder="none" value={p.hypotheticalUsdInr ?? ""} onChange={(e) => set({ hypotheticalUsdInr: e.target.value ? parseFloat(e.target.value) : null })} />
+                <input className={field} inputMode="decimal" placeholder="none (50–150)" defaultValue={p.hypotheticalUsdInr ?? ""} aria-invalid={!!fieldErr.hypotheticalUsdInr} aria-describedby="fx-err" onChange={(e) => numberField("hypotheticalUsdInr", e.target.value, 50, 150, "What-if rate")} />
+                {fieldErr.hypotheticalUsdInr && <span id="fx-err" role="alert" className="text-xs text-rose-700">{fieldErr.hypotheticalUsdInr}</span>}
               </label>
             </div>
           </details>
@@ -184,6 +195,9 @@ function Award() {
                   <input aria-label="Note for the approver" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the approver (why this scenario)" className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
                   <Button kind="primary" disabled={role !== "buyer" || note.trim().length < 3} title={role !== "buyer" ? "Switch to the buyer role to submit" : undefined} onClick={submit}>Submit</Button>
                 </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  {role !== "buyer" ? "Only the buyer submits. Switch to \"Priya · Category buyer\" (top right)." : note.trim().length < 3 ? "Write a short note for the approver (at least 3 characters) to enable Submit." : "Submitting checks the gate: approved inputs only, qualified suppliers only, no conditional discounts."}
+                </p>
                 {gate.length > 0 && (
                   <div role="alert" className="mt-2 rounded-md bg-rose-50 p-2 text-sm text-rose-800">
                     <p className="font-medium">Can&apos;t submit yet:</p>
@@ -217,7 +231,7 @@ function Award() {
                           <Button kind="danger" disabled={(comment[a.id] ?? "").trim().length < 3} onClick={() => decide(a.id, "REJECTED")}>Reject</Button>
                         </div>
                       )}
-                      {a.status === "PENDING_APPROVAL" && role !== "approver" && <p className="mt-1 text-xs text-slate-500">Switch to &quot;Amit · Finance approver&quot; (top right) to decide.</p>}
+                      {a.status === "PENDING_APPROVAL" && role !== "approver" && <p className="mt-1 text-xs text-slate-600">Switch to &quot;Amit · Finance approver&quot; (top right) to decide.</p>}
                     </li>
                   );
                 })}

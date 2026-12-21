@@ -16,6 +16,15 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
   const line = row.line;
   const alt = row.alternatives[cell.supplierId];
 
+  // Return focus to whatever opened the drawer (the grid cell) when it closes.
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      // The grid re-renders after a decision; focus the same element if it is still in the page.
+      requestAnimationFrame(() => opener?.isConnected && opener.focus());
+    };
+  }, []);
+
   useEffect(() => {
     ref.current?.focus();
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -52,7 +61,7 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-wide text-slate-500">{supplierName(view, cell.supplierId)}</p>
+            <p className="text-xs uppercase tracking-wide text-slate-600">{supplierName(view, cell.supplierId)}</p>
             <h2 className="text-lg font-semibold">
               {line.id} · {line.description}
             </h2>
@@ -65,11 +74,11 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
 
         <section className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-200 p-3 text-sm">
           <div>
-            <p className="text-xs text-slate-500">Quoted (as written)</p>
+            <p className="text-xs text-slate-600">Quoted (as written)</p>
             <p className="font-medium">{cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "unreadable"} ${cell.raw.basis}` : "Not quoted"}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-500">Comparable price</p>
+            <p className="text-xs text-slate-600">Comparable price</p>
             <p className="font-semibold tabular">{cell.inrPerUnit !== null ? `${inr(cell.inrPerUnit)} per ${line.uom}` : "—"}</p>
           </div>
           <div className="col-span-2 flex flex-wrap gap-1.5">
@@ -80,7 +89,7 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
           </div>
           {cell.formula && (
             <div className="col-span-2">
-              <p className="text-xs text-slate-500">How the comparable price was calculated (by code)</p>
+              <p className="text-xs text-slate-600">How the comparable price was calculated (by code)</p>
               <code className="text-xs">{cell.formula}</code>
             </div>
           )}
@@ -194,13 +203,27 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
   );
 }
 
+const num = (s: string) => (/^\s*\d+(\.\d+)?\s*$/.test(s) ? parseFloat(s) : NaN);
+
+function Problems({ list, show }: { list: string[]; show: boolean }) {
+  if (!show || !list.length) return null;
+  return (
+    <ul role="alert" className="col-span-full mt-1 list-disc pl-5 text-xs text-rose-700">
+      {list.map((p) => <li key={p}>{p}</li>)}
+    </ul>
+  );
+}
+
 function ReasonForm({ label, placeholder, onSubmit }: { label: string; placeholder?: string; onSubmit: (r: string) => void }) {
   const [r, setR] = useState("");
+  const [tried, setTried] = useState(false);
+  const problems = r.trim().length < 3 ? ["Give a reason of at least 3 characters; it is saved in the audit ledger."] : [];
   return (
-    <form className="mt-3 flex gap-2" onSubmit={(e) => (e.preventDefault(), r.trim().length >= 3 && onSubmit(r.trim()))}>
+    <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setTried(true); if (!problems.length) onSubmit(r.trim()); }}>
       <label className="sr-only" htmlFor="reason">{label}</label>
-      <input id="reason" autoFocus value={r} onChange={(e) => setR(e.target.value)} placeholder={placeholder ?? label} className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
-      <Button type="submit" kind="primary" small disabled={r.trim().length < 3}>Save</Button>
+      <input id="reason" autoFocus value={r} onChange={(e) => setR(e.target.value)} placeholder={placeholder ?? label} maxLength={300} className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
+      <Button type="submit" kind="primary" small>Save</Button>
+      <Problems list={problems} show={tried} />
     </form>
   );
 }
@@ -212,23 +235,35 @@ function CorrectForm({ onSubmit, uom }: { onSubmit: (v: Record<string, unknown>)
   const [unit, setUnit] = useState(uom === "sets" ? "sets" : uom === "rolls" ? "rolls" : uom === "sheets" ? "sheets" : "pcs");
   const [bundle, setBundle] = useState("");
   const [reason, setReason] = useState("");
-  const ok = parseFloat(price) > 0 && parseFloat(per) > 0 && reason.trim().length >= 3;
+  const [tried, setTried] = useState(false);
+  const p = num(price), pr = num(per), b = num(bundle);
+  const problems = [
+    !(p > 0) && "Price: enter a number above 0, like 43.50 (no currency sign or commas).",
+    p > 100000 && "Price looks too high for one unit; check the basis (per 100? per bundle?).",
+    !(pr >= 1 && Number.isInteger(pr)) && "Per: a whole number such as 1 or 100.",
+    unit === "bundle" && !(b >= 2 && Number.isInteger(b)) && "Pieces per bundle: a whole number of at least 2.",
+    unit === "kg" && "Per-kg prices are converted with the box weight; set the weight if the RFQ has none.",
+    reason.trim().length < 3 && "Reason: at least 3 characters (for example: supplier confirmed by email on 18 Dec).",
+  ].filter((x): x is string => typeof x === "string");
+  const blocking = problems.filter((x) => !x.startsWith("Per-kg"));
   const field = "rounded-md border border-slate-300 px-2 py-1 text-sm";
   return (
     <form
       className="mt-3 grid grid-cols-2 gap-2 rounded-md border border-slate-200 p-3 text-sm sm:grid-cols-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ok) onSubmit({ price: parseFloat(price), currency: cur, basis: { per: parseFloat(per), unit, bundleSize: unit === "bundle" ? parseFloat(bundle) || null : null }, reason: reason.trim() });
+        setTried(true);
+        if (!blocking.length) onSubmit({ price: p, currency: cur, basis: { per: pr, unit, bundleSize: unit === "bundle" ? b : null }, reason: reason.trim() });
       }}
     >
       <label className="flex flex-col">Price<input className={field} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} autoFocus /></label>
       <label className="flex flex-col">Currency<select className={field} value={cur} onChange={(e) => setCur(e.target.value)}><option>INR</option><option>USD</option></select></label>
-      <label className="flex flex-col">Per<input className={field} inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} /></label>
+      <label className="flex flex-col">Per<input className={field} inputMode="numeric" value={per} onChange={(e) => setPer(e.target.value)} /></label>
       <label className="flex flex-col">Unit<select className={field} value={unit} onChange={(e) => setUnit(e.target.value)}>{["pcs", "sets", "rolls", "sheets", "kg", "bundle"].map((u) => <option key={u}>{u}</option>)}</select></label>
-      {unit === "bundle" && <label className="flex flex-col">Pieces per bundle<input className={field} value={bundle} onChange={(e) => setBundle(e.target.value)} /></label>}
-      <label className="col-span-2 flex flex-col sm:col-span-3">Reason (e.g. supplier confirmed by email)<input className={field} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-      <div className="col-span-2 sm:col-span-3"><Button type="submit" kind="primary" small disabled={!ok}>Save correction</Button></div>
+      {unit === "bundle" && <label className="flex flex-col">Pieces per bundle<input className={field} inputMode="numeric" value={bundle} onChange={(e) => setBundle(e.target.value)} /></label>}
+      <label className="col-span-2 flex flex-col sm:col-span-3">Reason (e.g. supplier confirmed by email)<input className={field} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
+      <div className="col-span-2 sm:col-span-3"><Button type="submit" kind="primary" small>Save correction</Button></div>
+      <Problems list={problems} show={tried} />
     </form>
   );
 }
@@ -236,11 +271,19 @@ function CorrectForm({ onSubmit, uom }: { onSubmit: (v: Record<string, unknown>)
 function WeightForm({ onSubmit }: { onSubmit: (w: number, reason: string) => void }) {
   const [w, setW] = useState("");
   const [r, setR] = useState("");
+  const [tried, setTried] = useState(false);
+  const kg = num(w);
+  const problems = [
+    !(kg > 0) && "Weight: a number of kilograms above 0, like 0.85.",
+    kg > 50 && "Weight above 50 kg per box is unlikely for corrugated packaging; check the unit (grams?).",
+    r.trim().length < 3 && "Say where the weight comes from (weighed sample, supplier spec sheet…).",
+  ].filter((x): x is string => typeof x === "string");
   return (
-    <form className="mt-3 flex flex-wrap gap-2 text-sm" onSubmit={(e) => (e.preventDefault(), parseFloat(w) > 0 && r.trim().length >= 3 && onSubmit(parseFloat(w), r.trim()))}>
-      <input aria-label="Weight in kg per unit" value={w} onChange={(e) => setW(e.target.value)} placeholder="kg per unit" className="w-28 rounded-md border border-slate-300 px-2 py-1" />
-      <input aria-label="Reason" value={r} onChange={(e) => setR(e.target.value)} placeholder="Source of weight (e.g. weighed sample)" className="flex-1 rounded-md border border-slate-300 px-2 py-1" />
+    <form className="mt-3 flex flex-wrap gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); setTried(true); if (!problems.length) onSubmit(kg, r.trim()); }}>
+      <input aria-label="Weight in kg per unit" inputMode="decimal" value={w} onChange={(e) => setW(e.target.value)} placeholder="kg per unit" className="w-28 rounded-md border border-slate-300 px-2 py-1" />
+      <input aria-label="Reason" value={r} maxLength={300} onChange={(e) => setR(e.target.value)} placeholder="Source of weight (e.g. weighed sample)" className="flex-1 rounded-md border border-slate-300 px-2 py-1" />
       <Button type="submit" kind="primary" small>Save</Button>
+      <Problems list={problems} show={tried} />
     </form>
   );
 }
@@ -248,11 +291,19 @@ function WeightForm({ onSubmit }: { onSubmit: (w: number, reason: string) => voi
 function FxForm({ onSubmit }: { onSubmit: (rate: number, source: string) => void }) {
   const [rate, setRate] = useState("");
   const [src, setSrc] = useState("");
+  const [tried, setTried] = useState(false);
+  const r = num(rate);
+  const problems = [
+    !(r > 0) && "Rate: rupees per US dollar, like 84.60.",
+    r > 0 && (r < 50 || r > 150) && `₹${r} per USD is outside the plausible range (₹50–150). Rates in late 2026 are around ₹84–90.`,
+    src.trim().length < 5 && "Source: where the rate comes from and its date (for example RBI reference rate, 16 Dec 2026).",
+  ].filter((x): x is string => typeof x === "string");
   return (
-    <form className="mt-3 flex flex-wrap gap-2 text-sm" onSubmit={(e) => (e.preventDefault(), parseFloat(rate) > 0 && src.trim().length >= 2 && onSubmit(parseFloat(rate), src.trim()))}>
-      <input aria-label="INR per USD" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="₹ per USD" className="w-28 rounded-md border border-slate-300 px-2 py-1" />
-      <input aria-label="Rate source and date" value={src} onChange={(e) => setSrc(e.target.value)} placeholder="Source and date (e.g. RBI reference 16-Dec-2026)" className="flex-1 rounded-md border border-slate-300 px-2 py-1" />
+    <form className="mt-3 flex flex-wrap gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); setTried(true); if (!problems.length) onSubmit(r, src.trim()); }}>
+      <input aria-label="INR per USD" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="₹ per USD" className="w-28 rounded-md border border-slate-300 px-2 py-1" />
+      <input aria-label="Rate source and date" value={src} maxLength={200} onChange={(e) => setSrc(e.target.value)} placeholder="Source and date (e.g. RBI reference 16-Dec-2026)" className="flex-1 rounded-md border border-slate-300 px-2 py-1" />
       <Button type="submit" kind="primary" small>Approve rate</Button>
+      <Problems list={problems} show={tried} />
     </form>
   );
 }

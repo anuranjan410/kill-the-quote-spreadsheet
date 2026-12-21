@@ -51,14 +51,14 @@ function Ledger() {
               <tr key={e.seq} className="border-t border-slate-100 align-top">
                 <td className="px-3 py-1.5 tabular">{e.seq}</td>
                 <td className="px-3 py-1.5 whitespace-nowrap">{when(e.at)}</td>
-                <td className="px-3 py-1.5">{e.actor} <span className="text-xs text-slate-500">({e.role})</span></td>
+                <td className="px-3 py-1.5">{e.actor} <span className="text-xs text-slate-600">({e.role})</span></td>
                 <td className="px-3 py-1.5"><Badge tone={/approved/.test(e.type) ? "green" : /reject|fail/.test(e.type) ? "red" : /award|fx/.test(e.type) ? "blue" : "grey"}>{e.type.replace(/_/g, " ")}</Badge></td>
                 <td className="px-3 py-1.5"><code className="text-xs">{e.subject}</code></td>
                 <td className="px-3 py-1.5 text-xs text-slate-700">
                   {e.reason && <p>“{e.reason}”</p>}
-                  {e.after !== undefined && <details><summary className="cursor-pointer text-slate-500">data</summary><pre className="max-w-md overflow-auto whitespace-pre-wrap">{JSON.stringify(e.after, null, 1)}</pre></details>}
+                  {e.after !== undefined && <details><summary className="cursor-pointer text-slate-600">data</summary><pre className="max-w-md overflow-auto whitespace-pre-wrap">{JSON.stringify(e.after, null, 1)}</pre></details>}
                 </td>
-                <td className="px-3 py-1.5 font-mono text-[11px] text-slate-500" title={e.hash}>{e.hash.slice(0, 10)}…</td>
+                <td className="px-3 py-1.5 font-mono text-[11px] text-slate-600" title={e.hash}>{e.hash.slice(0, 10)}…</td>
               </tr>
             ))}
           </tbody>

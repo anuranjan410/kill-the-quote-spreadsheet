@@ -69,12 +69,12 @@ export function EvidenceViewer({ ev }: { ev: Evidence }) {
 
   const fileUrl = `/api/documents/${encodeURIComponent(ev.docId)}/file`;
   if (err) return <p className="text-sm text-rose-700">{err}</p>;
-  if (!p) return <p className="text-sm text-slate-500">Opening source…</p>;
+  if (!p) return <p className="text-sm text-slate-600">Opening source…</p>;
 
   const head = (
     <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
       <a href={fileUrl} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">{p.document.filename}</a>
-      <span className="text-slate-500">at</span>
+      <span className="text-slate-600">at</span>
       <code className="rounded bg-slate-100 px-1.5 text-xs">{ev.locator}</code>
       <EvidenceStatus ev={ev} />
     </div>
@@ -141,11 +141,11 @@ export function EvidenceViewer({ ev }: { ev: Evidence }) {
         {quote}
         <div className="overflow-auto rounded border border-slate-200">
           <table className="w-full text-[12px]">
-            <thead className="bg-slate-100"><tr><th className="px-1.5 py-1 text-left text-slate-500">{ev.locator.split("!")[0]}</th>{cols.map((c) => <th key={c} className="px-1.5 py-1 text-left text-slate-500">{c}</th>)}</tr></thead>
+            <thead className="bg-slate-100"><tr><th className="px-1.5 py-1 text-left text-slate-600">{ev.locator.split("!")[0]}</th>{cols.map((c) => <th key={c} className="px-1.5 py-1 text-left text-slate-600">{c}</th>)}</tr></thead>
             <tbody>
               {[...byRow.entries()].sort((a, b) => a[0] - b[0]).map(([r, us]) => (
                 <tr key={r} className={r === targetRow ? "bg-yellow-100" : ""}>
-                  <td className="px-1.5 py-1 text-slate-500">{r}</td>
+                  <td className="px-1.5 py-1 text-slate-600">{r}</td>
                   {cols.map((c) => {
                     const u = us.find((x) => colOf(x.locator) === c);
                     const bad = u?.formula && u.computed !== undefined && u.computed !== null && u.cached !== undefined && Math.abs(u.computed - u.cached) > 1e-6;
@@ -169,7 +169,7 @@ export function EvidenceViewer({ ev }: { ev: Evidence }) {
       {head}
       {quote}
       <div className="max-h-[380px] overflow-auto rounded border border-slate-200 bg-slate-50 p-2 font-mono text-[12px] leading-5">
-        {shown.length === 0 && <p className="text-slate-500">Location not found in the parsed document.</p>}
+        {shown.length === 0 && <p className="text-slate-600">Location not found in the parsed document.</p>}
         {shown.map((u) => {
           const hit = u.locator === ev.locator || (p.format === "xlsx" && rowOf(u.locator) === targetRow);
           return (
@@ -177,7 +177,7 @@ export function EvidenceViewer({ ev }: { ev: Evidence }) {
               <span className="mr-2 inline-block min-w-16 text-slate-400">{u.locator}</span>
               {hit ? <Highlight text={u.text} quote={ev.quote} /> : u.text}
               {u.formula && (
-                <span className={u.computed !== undefined && u.computed !== null && u.cached !== undefined && Math.abs(u.computed - u.cached) > 1e-6 ? "ml-2 text-rose-700" : "ml-2 text-slate-500"}>
+                <span className={u.computed !== undefined && u.computed !== null && u.cached !== undefined && Math.abs(u.computed - u.cached) > 1e-6 ? "ml-2 text-rose-700" : "ml-2 text-slate-600"}>
                   ={u.formula.replace(/^=/, "")}
                   {u.computed !== undefined && u.computed !== null ? ` → ${u.computed}` : ""}
                 </span>

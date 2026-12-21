@@ -60,7 +60,7 @@ function Compare() {
                 <tr key={r.line.id} className="border-t border-slate-100">
                   <th scope="row" className="px-3 py-1.5 text-left align-top font-normal">
                     <span className="font-medium">{r.line.id}</span> <span className="text-[13px]">{r.line.description}</span>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-slate-600">
                       {r.line.dimsMm} · {r.line.ply}-ply · {r.line.qty.toLocaleString("en-IN")} {r.line.uom}
                     </div>
                   </th>
@@ -73,16 +73,17 @@ function Compare() {
                       <td key={s.supplier.id} className="p-0.5 align-top">
                         <button
                           onClick={() => setOpen({ s: s.supplier.id, l: r.line.id })}
-                          className={cx("w-full rounded px-2 py-1 text-left focus-visible:outline-2 focus-visible:outline-blue-600", notQuoted ? "bg-slate-50 text-slate-500 hover:bg-slate-100" : CELL[cell.comparability])}
-                          aria-label={`${s.supplier.name} ${r.line.id}: ${cell.inrPerUnit !== null ? inr(cell.inrPerUnit) : notQuoted ? "not quoted" : "blocked"}`}
+                          className={cx("w-full rounded px-2 py-1 text-left focus-visible:outline-2 focus-visible:outline-blue-600", notQuoted ? "bg-slate-50 text-slate-700 hover:bg-slate-100" : CELL[cell.comparability])}
                         >
+                          {/* Accessible name = supplier + line, then exactly the visible text (WCAG 2.5.3 label in name). */}
+                          <span className="sr-only">{s.supplier.name} {r.line.id}: </span>
                           <span className={cx("tabular", best && "font-bold underline decoration-2 underline-offset-2")}>
                             {notQuoted ? "not quoted" : cell.inrPerUnit !== null ? inr(cell.inrPerUnit) : "blocked"}
                           </span>
                           {cell.comparability === "BLOCKED" && cell.inrPerUnit !== null && <span className="ml-1 text-xs">(excluded)</span>}
                           {alt && <span className="ml-1 rounded bg-violet-200 px-1 text-[10px] text-violet-900">alt</span>}
                           {cell.buyerDecision && <span className="ml-1 text-[10px] text-blue-700" title={cell.buyerDecision}>●</span>}
-                          <div className="truncate text-[11px] opacity-80">{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
+                          <div className="truncate text-[11px]">{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
                         </button>
                       </td>
                     );
@@ -104,7 +105,7 @@ function Compare() {
           </tfoot>
         </table>
       </div>
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-slate-600">
         Bold underlined = lowest comparable price on the line. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
       </p>
       {openCell && <CellDrawer key={openCell.supplierId + openCell.rfqLineId} cell={openCell} onClose={() => setOpen(null)} />}

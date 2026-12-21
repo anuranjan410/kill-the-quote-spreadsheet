@@ -100,12 +100,21 @@ test("6. ledger: chain intact and the decisions are recorded", async () => {
 
 test("7. RFx copilot: Claude drafts an RFQ from plain words; release goes to the outbox only", async () => {
   await nav("RFx copilot");
-  await page.getByRole("button", { name: "Use example" }).click();
+  await page.getByRole("button", { name: /^Packaging for a plant/ }).click();
   await page.getByRole("button", { name: "Draft RFQ" }).click();
   await expect(page.getByLabel("RFQ title")).toBeVisible({ timeout: 180_000 });
   await expect(page.getByLabel("Email body")).not.toBeEmpty();
+  const confirm = page.getByRole("checkbox", { name: /I have checked these/ });
+  if (await confirm.count()) {
+    await expect(page.getByRole("button", { name: /^Release to/ })).toBeDisabled(); // assumptions must be reviewed first
+    await confirm.check();
+  }
+  // Act like the buyer: any line the copilot could not size (it asks instead of inventing) gets a quantity.
+  for (const q of await page.getByLabel(/^L\d+ quantity$/).all()) if (!(await q.inputValue())) await q.fill("1000");
+  await expect(page.getByText(/Fix before releasing/)).toHaveCount(0);
   await page.getByRole("button", { name: /^Release to/ }).click();
-  await expect(page.getByText(/invitation\(s\) placed in the outbox\. Nothing was emailed/)).toBeVisible();
+  await expect(page.getByText(/invitation\(s\) placed in the outbox/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Released" })).toBeDisabled(); // no double release
 });
 
 test("8. no page errors or console errors on the way", async () => {

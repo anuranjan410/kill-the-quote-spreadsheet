@@ -83,7 +83,7 @@ function ArtifactView({ a }: { a: Artifact }) {
   const fmt = (v: number) => (Math.abs(v) >= 1e5 ? `${(v / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 1 })}L` : v.toLocaleString("en-IN"));
   return (
     <figure>
-      <figcaption className="mb-1 text-sm font-medium">{a.title} <span className="font-normal text-slate-500">({a.unit})</span></figcaption>
+      <figcaption className="mb-1 text-sm font-medium">{a.title} <span className="font-normal text-slate-600">({a.unit})</span></figcaption>
       <div className="h-72 w-full rounded-md border border-slate-200 bg-white p-2">
         <ResponsiveContainer width="100%" height="100%">
           {a.chartType === "line" ? (
@@ -157,7 +157,7 @@ function Analyst() {
               <RichText text={m.text} />
               {m.artifacts?.filter((a) => a.kind !== "scenario").map((a, j) => <ArtifactView key={j} a={a} />)}
               {m.toolCalls && m.toolCalls.length > 0 && (
-                <details className="text-xs text-slate-500">
+                <details className="text-xs text-slate-600">
                   <summary className="cursor-pointer">How this was answered · {m.meta}</summary>
                   <ol className="mt-1 list-decimal space-y-0.5 pl-5">
                     {m.toolCalls.map((t, j) => (
@@ -169,7 +169,7 @@ function Analyst() {
             </Card>
           ),
         )}
-        {busy && <p className="text-sm text-slate-500" aria-live="polite">Analyst is working… (calls tools, usually 15–60 s)</p>}
+        {busy && <p className="text-sm text-slate-600" aria-live="polite">Analyst is working… (calls tools, usually 15–60 s)</p>}
         <div ref={end} />
       </div>
       <form className="sticky bottom-0 mt-4 flex gap-2 bg-slate-50 py-3" onSubmit={(e) => (e.preventDefault(), ask(q))}>

@@ -13,7 +13,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("confirm_historical"), supplierId: z.string(), rfqLineId: z.string(), reason: z.string().optional() }),
   z.object({ kind: z.literal("set_weight"), rfqLineId: z.string(), weightKgPerUnit: z.number().positive(), reason: z.string().min(3) }),
   z.object({ kind: z.literal("accept_answer"), supplierId: z.string(), questionId: z.string(), result: z.enum(["PASS", "FAIL", "NEEDS_REVIEW", "NOT_STATED"]), reason: z.string().min(3) }),
-  z.object({ kind: z.literal("approve_fx"), currency: z.literal("USD"), inrPerUnit: z.number().positive().max(200), source: z.string().min(2) }),
+  z.object({ kind: z.literal("approve_fx"), currency: z.literal("USD"), inrPerUnit: z.number().min(50, "FX rate below ₹50/USD is implausible").max(150, "FX rate above ₹150/USD is implausible"), source: z.string().trim().min(5, "Give the rate source and date") }),
   z.object({ kind: z.literal("undo"), index: z.number().int().nonnegative() }),
 ]);
 

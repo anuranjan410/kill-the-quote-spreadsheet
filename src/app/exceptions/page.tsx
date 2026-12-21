@@ -15,6 +15,7 @@ function Exceptions() {
   const [open, setOpen] = useState<Cell | null>(null);
   const [drafting, setDrafting] = useState<string | null>(null);
   const [draft, setDraft] = useState<OutboxMessage | null>(null);
+  const [tone, setTone] = useState<"polite" | "firm" | "brief">("polite");
   const [err, setErr] = useState<string | null>(null);
 
   const list = c.exceptions.filter((e) => sev === "all" || e.severity === sev);
@@ -27,7 +28,7 @@ function Exceptions() {
     setDrafting(supplierId);
     setErr(null);
     try {
-      const r = await api<{ message: OutboxMessage }>("/api/clarify", { supplierId, exceptionIds: ids });
+      const r = await api<{ message: OutboxMessage }>("/api/clarify", { supplierId, exceptionIds: ids, tone });
       setDraft(r.message);
       setSel(new Set([...sel].filter((x) => !ids.includes(x))));
       await refresh();
@@ -53,6 +54,15 @@ function Exceptions() {
           </div>
         }
       />
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor="tone" className="text-slate-700">Clarification email tone</label>
+        <select id="tone" value={tone} onChange={(e) => setTone(e.target.value as typeof tone)} className="rounded-md border border-slate-300 bg-white px-2 py-1">
+          <option value="polite">Polite (default)</option>
+          <option value="firm">Firm, with a reply-by date</option>
+          <option value="brief">Brief, questions only</option>
+        </select>
+        <span className="text-slate-600">Tick items under a supplier, then draft. One email per supplier; it only ever contains that supplier&apos;s own data.</span>
+      </div>
       {err && <p role="alert" className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800">{err}</p>}
       {draft && (
         <Card className="mb-4 border-blue-200 p-4">
@@ -74,7 +84,7 @@ function Exceptions() {
           return (
             <Card key={s.supplier.id}>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
-                <h2 className="font-semibold">{s.supplier.name} <span className="text-sm font-normal text-slate-500">· {items.length} item(s)</span></h2>
+                <h2 className="font-semibold">{s.supplier.name} <span className="text-sm font-normal text-slate-600">· {items.length} item(s)</span></h2>
                 <div className="flex gap-2">
                   <Button small kind="ghost" onClick={() => setSel(new Set([...sel, ...items.filter((e) => e.severity !== "info").map((e) => e.id)]))}>Select open items</Button>
                   <Button small kind="primary" disabled={!picked || drafting !== null} onClick={() => draftFor(s.supplier.id)}>

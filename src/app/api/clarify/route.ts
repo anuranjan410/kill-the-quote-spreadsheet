@@ -8,7 +8,12 @@ import { actorFrom, getView, json, ledger, passcodeOk, rateLimited } from "@/lib
 
 export const maxDuration = 120;
 
-const Body = z.object({ supplierId: z.string(), exceptionIds: z.array(z.string()).min(1).max(60) });
+const Body = z.object({ supplierId: z.string(), exceptionIds: z.array(z.string()).min(1).max(60), tone: z.enum(["polite", "firm", "brief"]).optional() });
+const TONE = {
+  polite: "Tone: warm and polite.",
+  firm: "Tone: courteous but firm. State that quotes with these open points cannot be evaluated, and give a reply-by date two working days from today.",
+  brief: "Tone: very short. A one-line opener, then the numbered questions, nothing else.",
+} as const;
 
 const SYSTEM = `You draft clarification emails from a buyer to a packaging supplier during an RFQ.
 Write one short, polite, specific email in plain business English, as the buyer.
@@ -35,7 +40,7 @@ export async function POST(req: Request) {
     .messages.stream({
       model: MODEL(),
       max_tokens: 4000,
-      system: SYSTEM,
+      system: `${SYSTEM}\n${TONE[parsed.data.tone ?? "polite"]}`,
       output_config: { effort: "low" },
       messages: [{ role: "user", content: `RFQ ${state.rfq.id}: ${state.rfq.title}. Buyer: ${actor.replace(/\s*\(.*\)/, "")}, ${state.rfq.buyerOrg}.\nSupplier: ${supplier.name}, attention ${supplier.contactName}.\nOpen issues:\n${JSON.stringify(facts, null, 1)}` }],
     })

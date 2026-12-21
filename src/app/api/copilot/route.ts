@@ -3,22 +3,13 @@ import { z } from "zod";
 import type { OutboxMessage } from "@/lib/domain/types";
 import { anthropic, MODEL } from "@/lib/extract/claude";
 import { extractJson } from "@/lib/extract/claude";
+import { draftProblems, RfqDraftSchema } from "@/lib/copilot/validate";
 import { updateMeta } from "@/lib/workspace/state";
 import { actorFrom, getView, json, ledger, passcodeOk, rateLimited } from "@/lib/workspace/view";
 
 export const maxDuration = 300;
 
-const Draft = z.object({
-  title: z.string(),
-  summary: z.string(),
-  lines: z.array(z.object({ id: z.string(), description: z.string(), spec: z.string(), uom: z.string(), qty: z.number() })),
-  questions: z.array(z.object({ id: z.string(), text: z.string(), mandatory: z.boolean(), rule: z.string() })),
-  terms: z.array(z.string()),
-  suppliers: z.array(z.string()),
-  timeline: z.object({ issue: z.string(), clarificationsBy: z.string(), closes: z.string() }),
-  openQuestionsForBuyer: z.array(z.string()),
-  coverEmail: z.object({ subject: z.string(), body: z.string() }),
-});
+const Draft = RfqDraftSchema;
 
 const SYSTEM = `You are an RFx copilot for an Indian manufacturer's procurement team. Turn the buyer's plain-language need into a structured RFQ draft.
 - Use only what the buyer said and the context given. Where something needed is missing (quantity, spec, date), put a sensible placeholder in the draft and add a question to openQuestionsForBuyer instead of inventing it silently.
@@ -26,12 +17,14 @@ const SYSTEM = `You are an RFx copilot for an Indian manufacturer's procurement 
 - Ask suppliers to quote per RFQ unit of measure, ex-GST, in INR, with freight stated separately. This keeps quotes comparable.
 - Suppliers: pick from the approved supplier list given, by id.
 - coverEmail is the invitation sent to each supplier.
+- Dates: issue on or after today, clarifications before closing, closing in the future. Quantities are whole numbers.
+- If the need is not something these suppliers can supply, still return the JSON with an empty lines array and explain in openQuestionsForBuyer.
 Reply with one JSON object only, matching:
 {"title":"","summary":"","lines":[{"id":"L01","description":"","spec":"","uom":"","qty":0}],"questions":[{"id":"Q1","text":"","mandatory":true,"rule":""}],"terms":[""],"suppliers":["id"],"timeline":{"issue":"YYYY-MM-DD","clarificationsBy":"YYYY-MM-DD","closes":"YYYY-MM-DD"},"openQuestionsForBuyer":[""],"coverEmail":{"subject":"","body":""}}`;
 
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("draft"), need: z.string().trim().min(10).max(4000) }),
-  z.object({ action: z.literal("release"), draft: Draft }),
+  z.object({ action: z.literal("draft"), need: z.string().trim().min(20, "Describe the need in at least 20 characters.").max(4000, "Keep the request under 4,000 characters.") }),
+  z.object({ action: z.literal("release"), draft: Draft, assumptionsConfirmed: z.boolean().optional() }),
 ]);
 
 export async function POST(req: Request) {
@@ -46,6 +39,8 @@ export async function POST(req: Request) {
     const d = parsed.data.draft;
     const targets = state.suppliers.filter((s) => d.suppliers.includes(s.id));
     if (!targets.length) return json({ error: "Pick at least one approved supplier" }, 400);
+    const problems = draftProblems(d, new Date().toISOString().slice(0, 10), parsed.data.assumptionsConfirmed ?? false);
+    if (problems.length) return json({ error: `Fix before releasing: ${problems.join(" ")}`, problems }, 400);
     const msgs: OutboxMessage[] = targets.map((s) => ({ id: nanoid(8), to: s.email, supplierId: s.id, subject: d.coverEmail.subject, body: d.coverEmail.body.replace(/\[Supplier[^\]]*\]/gi, s.contactName), createdAt: new Date().toISOString(), createdBy: actor, kind: "rfx_release", status: "queued_stub" }));
     await updateMeta((m) => ({ ...m, outbox: [...m.outbox, ...msgs] }));
     await ledger({ actor, role, type: "rfx_released_stub", subject: `rfx:${d.title.slice(0, 40)}`, after: { suppliers: targets.map((s) => s.id), lines: d.lines.length, questions: d.questions.length } });

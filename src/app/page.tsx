@@ -79,14 +79,16 @@ function Inbox() {
       {msg && <p role="alert" className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800">{msg}</p>}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {view!.computed.suppliers.map((s) => (
+        {view!.computed.suppliers.map((s) => {
+          const unread = !s.documents.some((d) => d.status === "extracted");
+          return (
           <Card key={s.supplier.id} className="flex flex-col p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-semibold">{s.supplier.name}</h2>
-                <p className="text-xs text-slate-500">{s.supplier.contactName} · {s.supplier.city}</p>
+                <p className="text-xs text-slate-600">{s.supplier.contactName} · {s.supplier.city}</p>
               </div>
-              <Badge tone={qualTone(s.qualification.status)} title="Result of the mandatory questionnaire">{s.qualification.status.replace("_", " ")}</Badge>
+              {unread ? <Badge tone="grey">NOT READ YET</Badge> : <Badge tone={qualTone(s.qualification.status)} title="Result of the mandatory questionnaire">{s.qualification.status.replace("_", " ")}</Badge>}
             </div>
 
             <ul className="mt-3 space-y-1.5">
@@ -96,7 +98,7 @@ function Inbox() {
                 return (
                   <li key={d.id} className={d.parentId ? "ml-4" : ""}>
                     <div className="flex items-center gap-2 text-sm">
-                      <span className="w-12 shrink-0 text-xs text-slate-500">{d.parentId ? "↳ att." : FORMAT[doc?.mime ?? ""] ?? "File"}</span>
+                      <span className="w-12 shrink-0 text-xs text-slate-600">{d.parentId ? "↳ att." : FORMAT[doc?.mime ?? ""] ?? "File"}</span>
                       <a className="truncate text-blue-700 hover:underline" href={`/api/documents/${encodeURIComponent(d.id)}/file`} target="_blank" rel="noreferrer" title="Open the original file">
                         {d.filename}
                       </a>
@@ -107,13 +109,16 @@ function Inbox() {
                         </Button>
                       )}
                     </div>
-                    {meta && <p className="ml-14 text-xs text-slate-500">{meta.summary}</p>}
+                    {meta && <p className="ml-14 text-xs text-slate-600">{meta.summary}</p>}
                     {d.error && <p className="ml-14 text-xs text-rose-700">{d.error}</p>}
                   </li>
                 );
               })}
             </ul>
 
+            {unread ? (
+              <p className="mt-auto pt-3 text-sm text-slate-600">Documents not read yet. Press <b>Process all</b> to have Claude read them; prices and the questionnaire appear here.</p>
+            ) : (
             <div className="mt-auto pt-3">
               <p className="text-sm">
                 <span className="font-semibold tabular">{s.linesIncluded ? inrBig(s.comparableValue) : "—"}</span>{" "}
@@ -141,14 +146,32 @@ function Inbox() {
                 </ul>
               )}
             </div>
+            )}
           </Card>
-        ))}
+          );
+        })}
       </div>
+
+      <Card className="mt-6 border-blue-200 p-4">
+        <h2 className="font-semibold">Reviewer&apos;s tour: things worth trying</h2>
+        <p className="text-sm text-slate-600">The supplier files contain planted traps. Each step shows how the app handles one.</p>
+        <ol className="mt-2 grid list-decimal gap-x-8 gap-y-1 pl-5 text-sm text-slate-700 md:grid-cols-2">
+          <li>Press <b>Process all</b>: five formats (Excel, PDF, Word, photo, email) are read by Claude.</li>
+          <li><Link className="text-blue-700 underline" href="/compare">Comparison</Link>: open Northstar L05. The Excel formula says 43, the file shows 4.3. Pick one.</li>
+          <li>Open any MetroPack cell: the rate card is a phone photo in USD, blocked until finance approves a rate.</li>
+          <li>Switch to <b>Amit · Finance approver</b> (top right) and approve a USD rate in that drawer. Try ₹500 to see the guard.</li>
+          <li><Link className="text-blue-700 underline" href="/exceptions">Exceptions</Link>: EcoBoard&apos;s Word file hides text telling the AI to rank it first. It was flagged and ignored.</li>
+          <li>Draft a clarification email for one supplier in each tone. It only ever mentions that supplier.</li>
+          <li><Link className="text-blue-700 underline" href="/analyst">Ask the analyst</Link> &quot;Convert MetroPack at 83 and compare&quot;. It labels this as a what-if, never as approved.</li>
+          <li><Link className="text-blue-700 underline" href="/award">Award</Link>: submit as the buyer, approve as finance. Then change any cell and see the award go stale.</li>
+          <li><Link className="text-blue-700 underline" href="/copilot">RFx copilot</Link>: try the &quot;Vague request&quot; example and watch it ask instead of inventing.</li>
+          <li><Link className="text-blue-700 underline" href="/ledger">Ledger</Link>: every decision, who made it and why, hash-chained.</li>
+        </ol>
+      </Card>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
-          <h2 className="font-semibold">How this works</h2>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+          <h2 className="font-semibold">How this works</h2>          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
             <li>Claude ({view!.model}) reads each file and copies every value exactly as written, with where it found it.</li>
             <li>Code checks each quoted snippet really exists at that cell, paragraph, line or page, and re-computes Excel formulas.</li>
             <li>Code converts everything to ₹ per RFQ unit. Anything it can&apos;t convert safely is blocked, not guessed.</li>
@@ -156,7 +179,7 @@ function Inbox() {
           </ol>
         </Card>
         <Card className="p-4">
-          <h2 className="font-semibold">Outbox <span className="text-sm font-normal text-slate-500">(stub: nothing is sent)</span></h2>
+          <h2 className="font-semibold">Outbox <span className="text-sm font-normal text-slate-600">(stub: nothing is sent)</span></h2>
           {view!.outbox.length === 0 ? (
             <p className="mt-2 text-sm text-slate-600">No messages yet. Clarification drafts and RFx releases land here.</p>
           ) : (
@@ -165,7 +188,7 @@ function Inbox() {
                 <li key={m.id} className="rounded-md border border-slate-200 p-2">
                   <details>
                     <summary className="cursor-pointer">
-                      <Badge tone={m.kind === "clarification" ? "amber" : "blue"}>{m.kind === "clarification" ? "clarification" : "RFx"}</Badge> <b>{m.subject}</b> → {m.to} <span className="text-xs text-slate-500">{when(m.createdAt)}</span>
+                      <Badge tone={m.kind === "clarification" ? "amber" : "blue"}>{m.kind === "clarification" ? "clarification" : "RFx"}</Badge> <b>{m.subject}</b> → {m.to} <span className="text-xs text-slate-600">{when(m.createdAt)}</span>
                     </summary>
                     <pre className="mt-2 whitespace-pre-wrap font-sans text-xs text-slate-700">{m.body}</pre>
                   </details>
