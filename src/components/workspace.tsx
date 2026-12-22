@@ -43,6 +43,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   // Identical requests already on their way (stops double-click duplicates of submit, release, decisions).
   const sending = useRef(new Set<string>());
   const seededAt = useRef<string | null>(null);
+  // In-page password box (replaces window.prompt, which shows the secret in clear and looks like a phishing popup).
+  const [ask, setAsk] = useState<{ title: string; resolve: (v: string | null) => void } | null>(null);
+  const askSecret = useCallback((title: string) => new Promise<string | null>((resolve) => setAsk({ title, resolve })), []);
 
   useEffect(() => {
     // Read the saved role after hydration (localStorage is not available on the server).
@@ -107,14 +110,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           if (why.needApproverPin) {
             window.sessionStorage.removeItem("approverPin"); // a stored PIN that failed must not be resent
             // Finance decisions need the approver's own PIN, so the buyer can't approve by switching the dropdown.
-            const pin = window.prompt("Finance approver PIN (only the finance approver should know this):");
+            const pin = await askSecret("Finance approver PIN. Only the finance approver should know this.");
             if (pin) {
               window.sessionStorage.setItem("approverPin", pin);
               r = await send({ "x-approver-passcode": pin });
               if (r.status === 401) window.sessionStorage.removeItem("approverPin");
             }
           } else {
-            const pc = window.prompt("This demo is protected. Enter the demo passcode:");
+            const pc = await askSecret("This demo is protected. Enter the demo passcode.");
             if (pc) {
               window.localStorage.setItem("passcode", pc);
               r = await send({ "x-demo-passcode": pc });
@@ -134,7 +137,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         setBusy(false);
       }
     },
-    [headers, role],
+    [headers, role, askSecret],
   );
 
   useEffect(() => {
@@ -156,7 +159,50 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const value = useMemo(() => ({ view, error, role, actor: ACTORS[role], setRole, refresh, api, busy }), [view, error, role, refresh, api, busy]);
-  return <WorkspaceCtx.Provider value={value}>{children}</WorkspaceCtx.Provider>;
+  return (
+    <WorkspaceCtx.Provider value={value}>
+      {children}
+      {ask && (
+        <SecretDialog
+          title={ask.title}
+          onDone={(v) => {
+            ask.resolve(v);
+            setAsk(null);
+          }}
+        />
+      )}
+    </WorkspaceCtx.Provider>
+  );
+}
+
+function SecretDialog({ title, onDone }: { title: string; onDone: (v: string | null) => void }) {
+  const [v, setV] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onKeyDown={(e) => e.key === "Escape" && onDone(null)}>
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="secret-title"
+        className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onDone(v || null);
+        }}
+      >
+        <h2 id="secret-title" className="text-base font-semibold text-ink">{title}</h2>
+        <label className="mt-3 block text-sm">
+          <span className="sr-only">Passcode</span>
+          <input ref={input} type="password" autoComplete="off" value={v} onChange={(e) => setV(e.target.value)} className="w-full rounded-md border border-slate-300 px-3 py-2" />
+        </label>
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={() => onDone(null)} className="rounded-md px-3 py-1.5 text-sm ring-1 ring-slate-300 hover:bg-slate-50">Cancel</button>
+          <button type="submit" className="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-hover">Continue</button>
+        </div>
+      </form>
+    </div>
+  );
 }
 
 export function useWorkspace() {

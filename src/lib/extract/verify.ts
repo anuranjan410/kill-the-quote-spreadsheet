@@ -1,6 +1,7 @@
 import type { Evidence, EvidenceStatus, Extraction, ExtractedLine } from "../domain/types";
 import type { ParsedDocument } from "../ingest/types";
 import type { ModelExtractionT } from "./schema";
+import { mergeSuspicious, scanInjection } from "./injection";
 
 const norm = (s: string) =>
   s
@@ -211,7 +212,7 @@ export function buildExtraction(raw: ModelExtractionT, parsed: ParsedDocument, i
       : null,
     answers: raw.answers.map((a) => ({ questionId: a.questionId, answer: a.answer, confidence: a.confidence, evidence: ev(a.locator, a.quote) })),
     certificates: raw.certificates.map((c) => ({ type: c.type, holder: c.holder, certNumber: c.certNumber, validUntil: c.validUntil, evidence: ev(c.locator, c.quote) })),
-    suspicious: raw.suspicious,
+    suspicious: mergeSuspicious(raw.suspicious, scanInjection(parsed.units)),
     notQuoted: raw.notQuoted.map((n) => ({ rfqLineId: n.rfqLineId, reason: n.reason, evidence: n.locator && n.quote ? ev(n.locator, n.quote) : null })),
     warnings,
   };

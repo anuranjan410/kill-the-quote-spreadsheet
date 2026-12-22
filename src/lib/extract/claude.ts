@@ -4,6 +4,7 @@ import type { Rfq, SupplierMaster } from "../domain/types";
 import type { ParsedDocument } from "../ingest/types";
 import { systemPrompt, userIntro } from "./prompt";
 import { fromWire, WireExtraction, type ModelExtractionT } from "./schema";
+import { escapeDocumentTags } from "./injection";
 
 export const MODEL = () => process.env.CLAUDE_MODEL || "claude-opus-5-5";
 
@@ -56,7 +57,7 @@ export async function callExtraction(args: {
     const mt = (mime === "image/png" ? "image/png" : mime === "image/webp" ? "image/webp" : "image/jpeg") as "image/png" | "image/jpeg" | "image/webp";
     content.push({ type: "image", source: { type: "base64", media_type: mt, data: bytes.toString("base64") } });
   } else {
-    content.push({ type: "text", text: `<document format="${parsed.format}" filename="${filename}">\n${parsed.text}\n</document>` });
+    content.push({ type: "text", text: `<document format="${parsed.format}" filename="${escapeDocumentTags(filename)}">\n${escapeDocumentTags(parsed.text)}\n</document>` });
   }
   content.push({ type: "text", text: userIntro(supplier, filename, parsed.format, receivedAt) });
 
