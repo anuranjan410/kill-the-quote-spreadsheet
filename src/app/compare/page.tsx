@@ -57,7 +57,6 @@ function Compare() {
           </>
         }
       />
-      <Questionnaire />
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <ViewTabs value={tab} onChange={pickTab} />
         <details className="text-xs text-slate-700">
@@ -118,11 +117,12 @@ function Compare() {
                           <span className={cx("tabular", best && "font-bold underline decoration-2 underline-offset-2")}>
                             {notQuoted ? "not quoted" : cell.inrPerUnit !== null ? inr(cell.inrPerUnit) : "blocked"}
                           </span>
+                          {best && <span className="ml-1 rounded bg-emerald-700 px-1 text-xs font-medium text-white">lowest</span>}
                           {cell.comparability === "BLOCKED" && cell.inrPerUnit !== null && <span className="ml-1 text-xs">(excluded)</span>}
-                          {cheapestIneligible && <span className="ml-1 text-xs">{cell.moqConflict ? "(lowest, but MOQ above qty)" : "(lowest, but not eligible)"}</span>}
+                          {cheapestIneligible && <span className="ml-1 text-xs" title="Cheapest quote on this line, but it cannot be awarded">{cell.moqConflict ? "(MOQ > qty)" : "(ineligible)"}</span>}
                           {alt && <span className="ml-1 rounded bg-teal-200 px-1 text-xs text-teal-900">alt</span>}
                           {cell.buyerDecision && <span className="ml-1 text-xs text-blue-700" title={cell.buyerDecision}>●</span>}
-                          <div className="truncate text-xs">{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
+                          <div className="line-clamp-2 text-xs" title={cell.reasons[0] ?? undefined}>{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
                         </button>
                       </td>
                     );
@@ -145,11 +145,13 @@ function Compare() {
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-600">
-        Bold underlined = lowest comparable price from a supplier that passed qualification. A cheaper quote from a supplier that did not pass is tagged &ldquo;lowest, but not eligible&rdquo;. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
+        Lowest = cheapest comparable price from a supplier that passed qualification. The green &ldquo;lowest&rdquo; tag marks it. A cheaper quote that cannot be awarded (supplier did not pass, or minimum order above the quantity) is tagged &ldquo;ineligible&rdquo;. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
       </p>
       </>
       )}
       </div>
+      {/* Below the grid so the prices are the first thing on screen; analyst links to #q-Qn still open it. */}
+      <Questionnaire />
       {/* Keyed by role too: a half-filled buyer form must not carry over into the finance view. */}
       {openCell && <CellDrawer key={openCell.supplierId + openCell.rfqLineId + role} cell={openCell} onClose={() => setOpen(null)} />}
       {rows.length === 0 && tab !== "coverage" && <Button onClick={() => setOnlyIssues(false)}>Show all lines</Button>}
