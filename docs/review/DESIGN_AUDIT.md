@@ -14,7 +14,7 @@ Method: a headed browser tour of every screen on a throwaway local copy of the d
 | page background | #f4f7fb | Body |
 | status colours | emerald, amber, rose, slate | Checked, needs check, blocked, info |
 
-The public site's light blue button colour (#3898EC) is not used for text, because white text on it fails the WCAG AA contrast ratio. Status is never colour alone: every chip and cell also carries a word.
+The public site's light blue button colour (#3898EC) is not used for text, because white text on it fails the WCAG AA contrast ratio. Chips always carry a word. In the comparison grid, blocked and excluded cells say so in words, but a plain green cell and an amber cell with an assumption are told apart mainly by colour plus the caveat line under the price. A ten-reviewer pass flagged this as a gap against WCAG 1.4.1; it is not fixed.
 
 ## Screen by screen
 

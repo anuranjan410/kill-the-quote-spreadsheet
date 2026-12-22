@@ -4,7 +4,7 @@ Generated 2026-12-21T12:17:44.831Z by `scripts/analyst-eval.mts`. Real calls to 
 
 **10/10 checks pass.** Checks are pattern-based on the answer text plus the tool trace, so read the answers too.
 
-### vp-split (16 s, tools: run_award_scenario, get_event_overview, get_evidence, render_table)
+## vp-split (16 s, tools: run_award_scenario, get_event_overview, get_evidence, render_table)
 
 **Q:** What's the cheapest way to split this award across at most three qualified suppliers, respecting capacity? Give me the total and who gets what.
 

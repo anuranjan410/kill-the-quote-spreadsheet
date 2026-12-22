@@ -4,7 +4,7 @@ Written for: the project owner and anyone reviewing the prototype.
 Date: 22 Dec 2026. Source of requirements: `docs/prd/PRD.md` (R1 to R32). An agent drafted the file and test mapping by reading the code; I corrected it where I found it wrong.
 
 How to read the status column:
-- **Test passes** means a vitest test names the behaviour and passed in my run on 22 Dec (17 files, 132 tests, run from PowerShell).
+- **Test passes** means a vitest test names the behaviour and passed in my run on 22 Dec (later 18 files, 145 tests; the 132 here was the count when this table was written, run from PowerShell).
 - **Browser test, not run today** means a Playwright spec covers it. It passed on the live site on 22 Dec before the P0 and P1 changes; I have not re-run it since.
 - **No test** means the behaviour exists in code but nothing checks it.
 - Nothing here is marked as passing unless I ran it.

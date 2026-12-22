@@ -45,7 +45,23 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const seededAt = useRef<string | null>(null);
   // In-page password box (replaces window.prompt, which shows the secret in clear and looks like a phishing popup).
   const [ask, setAsk] = useState<{ title: string; resolve: (v: string | null) => void } | null>(null);
-  const askSecret = useCallback((title: string) => new Promise<string | null>((resolve) => setAsk({ title, resolve })), []);
+  // "Process all" fires many requests at once; they must share one dialog, or all but the last would wait forever.
+  const askPending = useRef(new Map<string, Promise<string | null>>());
+  const askSecret = useCallback((title: string) => {
+    const open = askPending.current.get(title);
+    if (open) return open;
+    const p = new Promise<string | null>((resolve) =>
+      setAsk({
+        title,
+        resolve: (v) => {
+          askPending.current.delete(title);
+          resolve(v);
+        },
+      }),
+    );
+    askPending.current.set(title, p);
+    return p;
+  }, []);
 
   useEffect(() => {
     // Read the saved role after hydration (localStorage is not available on the server).

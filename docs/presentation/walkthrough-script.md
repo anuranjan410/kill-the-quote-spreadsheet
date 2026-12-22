@@ -1,7 +1,7 @@
 # Walkthrough script (about 7 minutes)
 
 Live site: https://kill-the-quote-spreadsheet-uozq.onrender.com
-Demo passcode: AERCHAIN (type it once when the page asks)
+Demo passcode: the owner keeps it private; type it once when the page asks
 
 The numbers below come from the live site as it stands after "Process all". Check them again on the day of the recording, because a re-run of the readings could change a count.
 

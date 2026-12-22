@@ -19,7 +19,10 @@ export class PostgresStore implements Store {
         await this.sql`create table if not exists kv (key text primary key, value jsonb not null, updated_at timestamptz not null default now())`;
         await this.sql`create table if not exists files (id text primary key, bytes bytea not null, mime text not null)`;
         await this.sql`create table if not exists ledger (seq integer primary key, at text not null, event jsonb not null)`;
-      })();
+      })().catch((e) => {
+        this.ready = null; // a failed connection must not break the store until restart
+        throw e;
+      });
     }
     return this.ready;
   }

@@ -96,7 +96,7 @@ See `docs/REVIEW_FINDINGS.md` for the full list.
 ## Automated checks (for developers)
 
 ```bash
-npm test          # 69 unit + security tests (no AI calls)
+npm test          # 145 unit + security tests (no AI calls); run from PowerShell on Windows
 npm run e2e       # browser: full demo path + WCAG 2.2 AA scan of every screen (needs the app running on :3210)
 npx tsx scripts/eval.mts          # extraction accuracy against the answer key
 npx tsx scripts/analyst-eval.mts  # 4 real analyst conversations (paid AI calls)

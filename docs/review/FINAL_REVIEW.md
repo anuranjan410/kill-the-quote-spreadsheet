@@ -11,7 +11,7 @@ READY WITH FIXES.
 The core loop works on synthetic data: draft the RFQ, read five vendors' replies in different formats, compare them side by side, answer questions with sources, and reach an award that a second person approves. The checks that matter pass (see the test report). What stops me saying READY without conditions is a short list that is mostly about the live deployment and the recording, not the product logic:
 
 1. `APPROVER_PASSCODE` is not set on the live site, so finance approval is refused there until the owner sets it and redeploys.
-2. The demo passcode is `AERCHAIN`, which is easy to guess.
+2. The demo passcode is short and easy to guess, and it must not appear in the public repository.
 3. The walkthrough and analyst recordings do not exist yet.
 4. The deck still says 119 tests (the suite has 145) and its screenshots predate the colour change.
 5. The full paid demo-path run has not been repeated since the last round of changes.
