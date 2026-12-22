@@ -111,6 +111,11 @@ test("7. RFx copilot: Claude drafts an RFQ from plain words; release goes to the
   }
   // Act like the buyer: any line the copilot could not size (it asks instead of inventing) gets a quantity.
   for (const q of await page.getByLabel(/^L\d+ quantity$/).all()) if (!(await q.inputValue())) await q.fill("1000");
+  // The copilot may leave [bracketed] placeholders for the buyer to settle; the release gate must refuse them until edited.
+  for (const f of await page.locator("main input:not([type]), main textarea").all()) {
+    const v = await f.inputValue();
+    if (/\[[^\]]*\]/.test(v)) await f.fill(v.replace(/\[[^\]]*\]/g, "as agreed with supplier"));
+  }
   await expect(page.getByText(/Fix before releasing/)).toHaveCount(0);
   await page.getByRole("button", { name: /^Release to/ }).click();
   await expect(page.getByText(/invitation\(s\) placed in the outbox/)).toBeVisible();
