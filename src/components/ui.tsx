@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LOOK, workFor } from "./my-work";
+import { label, type Label } from "@/lib/copy/labels";
+import { StageBar } from "./stage-bar";
 import { useWorkspace, type Role } from "./workspace";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -32,6 +34,17 @@ export const compTone = (s: string): Tone => (s === "COMPARABLE" ? "green" : s =
 export const sevTone = (s: string): Tone => (s === "blocking" ? "red" : s === "review" ? "amber" : "blue");
 export const docTone = (s: string): Tone => (s === "extracted" ? "green" : s === "failed" ? "red" : s === "received" ? "grey" : "teal");
 
+/** A status with plain words and an icon, so it never relies on colour alone. The machine code stays in the tooltip. */
+export function StatusBadge({ map, code, tone }: { map: Record<string, Label>; code: string; tone: Tone }) {
+  const l = label(map, code);
+  return (
+    <Badge tone={tone} title={`${l.help} (${code})`}>
+      {l.icon && <span aria-hidden="true">{l.icon}</span>}
+      {l.text}
+    </Badge>
+  );
+}
+
 export function Button({ children, onClick, kind = "secondary", disabled, type = "button", title, small }: { children: React.ReactNode; onClick?: () => void; kind?: "primary" | "secondary" | "danger" | "ghost"; disabled?: boolean; type?: "button" | "submit"; title?: string; small?: boolean }) {
   const k = {
     primary: "bg-brand text-white hover:bg-brand-hover disabled:bg-slate-500",
@@ -58,6 +71,19 @@ export function PageTitle({ title, sub, right }: { title: string; sub?: React.Re
         {sub && <p className="mt-0.5 max-w-[60ch] text-sm text-slate-600">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
+    </div>
+  );
+}
+
+/** Answers "what is this page for and what do I do next" at the top of every working page. */
+export function PageIntro({ purpose, next, nextHref, nextLabel }: { purpose: string; next: string; nextHref?: string; nextLabel?: string }) {
+  return (
+    <div className="mb-4 grid gap-x-8 gap-y-1 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm md:grid-cols-2">
+      <p><span className="font-semibold text-ink">What this page is for: </span><span className="text-slate-700">{purpose}</span></p>
+      <p>
+        <span className="font-semibold text-ink">Do next: </span><span className="text-slate-700">{next}</span>
+        {nextHref && <> <Link href={nextHref} className="font-medium text-blue-700 underline">{nextLabel ?? "Go"}</Link></>}
+      </p>
     </div>
   );
 }
@@ -105,6 +131,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      <StageBar />
       {error && <div role="alert" className="bg-rose-50 px-4 py-2 text-sm text-rose-800">Could not load the workspace: {error}</div>}
       <main className="mx-auto max-w-[1400px] px-4 py-5">{children}</main>
     </div>
