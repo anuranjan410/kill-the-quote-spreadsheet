@@ -1,0 +1,25 @@
+# Render Blueprint for the Quote Desk prototype.
+# Render dashboard: New > Blueprint > pick this repo. Secrets are left blank here (sync: false) and set in the dashboard.
+services:
+  - type: web
+    name: quote-desk
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/state
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DEMO_PASSCODE
+        sync: false
+      - key: APPROVER_PASSCODE
+        sync: false
