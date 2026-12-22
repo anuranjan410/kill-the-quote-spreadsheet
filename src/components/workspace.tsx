@@ -94,8 +94,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const api = useCallback(
     async <T,>(path: string, body?: unknown, method = "POST"): Promise<T> => {
       const key = `${method} ${path} ${JSON.stringify(body ?? null)}`;
-      if (sending.current.has(key)) throw new Error("Already sent. Wait for the first click to finish.");
-      sending.current.add(key);
+      // Read-only scenario previews may repeat; the guard is only for actions that write.
+      const readOnly = path === "/api/award" && (body as { action?: string } | undefined)?.action === "run";
+      if (!readOnly && sending.current.has(key)) throw new Error("Already sent. Wait for the first click to finish.");
+      if (!readOnly) sending.current.add(key);
       setBusy(true);
       try {
         const send = (extra: Record<string, string> = {}) => {
@@ -133,7 +135,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         }
         return data as T;
       } finally {
-        sending.current.delete(key);
+        if (!readOnly) sending.current.delete(key);
         setBusy(false);
       }
     },
