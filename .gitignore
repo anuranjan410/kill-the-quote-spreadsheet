@@ -40,3 +40,11 @@ npm-debug.log*
 
 tests/e2e/report/
 test-results/
+
+# Working notes that were written while reading the confidential brief. Keep local.
+research_notes/
+reports/
+docs/explainer/
+docs/product_strategy/*_2026-12-21.md
+docs/product_strategy/PRODUCT_BLUEPRINT.md
+docs/superpowers/specs/2026-12-21-comparison-widget-design.md

@@ -55,7 +55,7 @@ Record with Loom (free plan caps at 5 min a video, so either two short videos or
 
 **Video 2 — Analyst conversation (4–6 min).** Live questions, not scripted answers:
 - "Which vendors didn't quote every line, and which lines are missing?"
-- "What if we split it, cheapest per line, but only among vendors who cleared the quality questionnaire?" (the VP's question from the brief)
+- "What if we split it, cheapest per line, but only among vendors who cleared the quality questionnaire?"
 - "How much does that save versus awarding everything to the cheapest single vendor?"
 - "Which numbers in this comparison are you least sure about?"
 - "Show me a chart of total cost by vendor, excluding anything blocked."

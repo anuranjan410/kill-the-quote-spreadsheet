@@ -13,33 +13,20 @@
 
 ---
 
-## 1. The assignment
+## 1. What we are building
 
-A buyer needs quotes for 30 line items of corrugated packaging and sends an RFQ to five suppliers. Replies come back as:
+A buyer needs quotes for 30 line items of corrugated packaging and sends an RFQ to five suppliers. The replies come back as a spreadsheet, a PDF, a Word letter, a photo of a printed rate card, and an email chain with a revised quote and a clarification.
 
-- Excel quote that ignores the buyer template.
-- PDF quote with commercial terms and discounts in footnotes.
-- Word doc with prices and terms in prose.
-- Photo of a printed rate card, taken at an angle.
-- Email with free-text pricing, shorthand, references to last year's rates.
-- A revised quote and a clarification from one supplier.
+The prototype takes the buyer from a drafted RFQ to a defensible award:
 
-End-to-end flow Aerchain expects:
+1. An AI copilot drafts the RFQ (scope, 30 lines, questionnaire, terms).
+2. Suppliers reply in any format (sending is stubbed).
+3. The system reads each reply, maps lines, and normalises prices, units, currency and terms.
+4. A side-by-side comparison shows questionnaire answers next to the numbers.
+5. The buyer asks questions in plain language and gets grounded answers, tables, charts and exports.
+6. Award scenarios lead to an approved decision.
 
-1. Buyer creates an RFx with an AI copilot (scope, 30 lines, questionnaire, terms).
-2. RFx goes to five suppliers (channel may be stubbed).
-3. Suppliers reply in any format.
-4. System reads and extracts responses.
-5. Maps supplier lines to RFx lines.
-6. Normalises prices, units, currency, commercial terms.
-7. Side-by-side comparison, with questionnaire answers and attachments alongside numbers.
-8. Buyer asks questions in natural language.
-9. Grounded answers, tables, charts, exports.
-10. Award scenarios → defensible award decision.
-
-**Hard rule from the brief:** stub the plumbing (SMTP etc.), but the AI loops must be real. No faked extraction, no faked reasoning, no hardcoded demo answers.
-
-**What they grade (from the PDF):** the ugly edges (angled photo, 27 of 30 lines quoted, USD quote, "per box" vs "per 100 pieces"), trust (would a buyer with ₹4 crore on the line act on this screen?), judgment and taste (why you decided what you decided). Also: "if the interesting problem was somewhere else, tell us."
+Our own rules: stub the plumbing, keep the AI steps real, and never show a number the code could not trace to a source or mark as unchecked. The source assignment document is kept out of this repository.
 
 ## 2. Deliverables
 
@@ -52,7 +39,7 @@ From the email:
 | Document / PPT | Product, problem, design, architecture, decisions, what was built |
 | Hosting link | Where the app is hosted |
 
-From the PDF: working prototype for a live demo they drive; recorded walkthrough of the analyst conversation; one-page note on decisions and deliberate exclusions.
+We also provide a working prototype that reviewers can drive live, a recorded analyst conversation, and a one-page note on decisions and exclusions.
 
 Submission form link: **pending — Aerchain will send it later.**
 

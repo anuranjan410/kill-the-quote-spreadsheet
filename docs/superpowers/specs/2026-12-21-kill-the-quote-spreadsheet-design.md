@@ -21,8 +21,8 @@ Deadline: everything (app, hosting, docs, deck, video prep) by **22 Dec 2026, 21
 
 **Success criteria**
 1. A grader can open the live link, see five processed submissions, click any number and land on its source evidence.
-2. Every ugly edge in the brief is visible and handled honestly: angled photo, 27/30 lines, USD, per-100 vs per-piece, per-kg, conditional discount, freight at actuals, revision + clarification.
-3. The VP's question ("split it, cheapest per line, only among vendors who cleared the quality questionnaire") is answered live by the analyst using a real optimiser, with what was excluded and why.
+2. Every ugly edge of real supplier replies is visible and handled honestly: angled photo, 27/30 lines, USD, per-100 vs per-piece, per-kg, conditional discount, freight at actuals, revision + clarification.
+3. The split-award question ("split it, cheapest per line, only among vendors who cleared the quality questionnaire") is answered live by the analyst using a real optimiser, with what was excluded and why.
 4. Measured extraction accuracy against a golden set, reported honestly.
 5. Buyer decisions and approval are recorded in an append-only ledger.
 
