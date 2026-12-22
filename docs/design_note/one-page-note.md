@@ -2,7 +2,7 @@
 
 ## The problem I ended up working on
 
-I started with extraction, because that is where the buyer's three lost days go. It was the easier half. The harder part is that a buyer with ₹4 crore to commit cannot see which numbers to believe, and a confident wrong number looks like a right one. So most of the build went into one question: for each number on the screen, what has been checked, by what, and what is left for a person?
+I started with extraction, because that is where the buyer's three lost days go. It was the easier half. The harder part is that a buyer with about ₹1 crore to commit cannot see which numbers to believe, and a confident wrong number looks like a right one. So most of the build went into one question: for each number on the screen, what has been checked, by what, and what is left for a person?
 
 ## What I decided
 

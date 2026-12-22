@@ -4,7 +4,7 @@ A prototype that helps a buyer draft an RFQ, reads whatever the suppliers send b
 
 It was built for Aerchain's product take-home. Every supplier, price and document in it is made up.
 
-- Live app: to be added after deployment
+- Live app: https://kill-the-quote-spreadsheet-uozq.onrender.com (writes need the demo passcode; reads are open)
 - Walkthrough video and analyst conversation video: to be added
 - One-page note on what I decided and left out: [docs/design_note/one-page-note.md](docs/design_note/one-page-note.md)
 
@@ -20,7 +20,7 @@ The category is corrugated packaging. The RFQ has 30 lines and an eight-question
 
 ## What a buyer does with it
 
-1. Inbox. Press "Process all" and Claude reads all 12 documents, including the attachments that arrive inside emails.
+1. Inbox. Press "Process all" and Claude reads the documents, including the attachments that arrive inside emails. It starts with 10 and reaches 12 after a second "Process all", once the Zenith email has been read.
 2. Comparison. Every supplier on the same 30 lines in rupees per RFQ unit, with the questionnaire answers next to the prices. The page has three views: the table, a heatmap of how far each price is above the best eligible one, and a coverage chart. Clicking any number opens the supplier's own document with the quoted text highlighted, and a short trail of who did what to get from the document to that number.
 3. Exceptions. Everything the system would not decide alone: a USD quote with no approved rate, a minimum order above the quantity, a price read from a photo, a formula that disagrees with its own cache. The buyer can accept, correct or reject each one with a reason, or have Claude draft one email per supplier asking about it.
 4. Ask the analyst. Plain-language questions over the whole comparison, answered with text, tables, charts and Excel exports. Source chips in the answer open the evidence behind each claim, and a chip that points at nothing is struck through.

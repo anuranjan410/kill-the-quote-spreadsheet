@@ -1,0 +1,40 @@
+# Council review 01: Principal Product Manager
+
+Scope: PRD.md, BRD.md, one-page-note.md, DECISIONS.md, README.md. I did not open source_material/. I did not run the live app or any paid call. Labels: **Verified** = seen in those files. **Opinion** = my judgment.
+
+## Position
+
+Quote Desk is a good trust-and-defensibility product wrapped in an extraction demo, and the docs mostly say so honestly. It is not just an AI feature show. The "checked / AI-read only / needs a person" model is a real answer to the procurement problem of defending an award. But the product has no evidence yet that it is the right problem at the right size, and the pitch undersells its best idea. My call: **strong prototype, weak product case.** Ship it as a credibility prototype and be blunt that the problem is still unvalidated.
+
+## Top 3 findings
+
+### 1. The problem and the personas are asserted, not discovered (Verified + Opinion)
+- Verified: PRD §1 says "This is a working description of the problem, not a finding from interviews. No interviews were held." PRD §8 admits the key unknowns: how often replies fall outside templates, and typical lines per event.
+- Verified: the BRD's benefits are all hypotheses ("No benefit figure in this document comes from real use"). The "hours saved" basis is that the prototype turns twelve documents into a comparison in minutes, using stored readings (BRD §6). That is a demo speed, not a user outcome.
+- Verified: all of the success targets in PRD §6 are labelled proposed and unmeasured.
+- Opinion: the honesty is a strength, but a PM has to say which of the three pains is the real wedge: retyping time, wrong-number risk, or award defensibility. PRD §1 lists the first two. The design note's best insight ("a buyer with ₹4 crore to commit cannot see which numbers to believe") is the third and strongest. It is not promoted to the vision. Without that choice, "quote comparison" reads as a feature and not a business.
+- Opinion: the "Category head", "Internal audit" and "Supplier" stakeholders appear in BRD §4 with a one-line interest each. They have no jobs-to-be-done and no feature owned by them, so they pad the stakeholder map.
+
+### 2. Differentiation is real but sits in the trust layer, and the goals and metrics do not measure it (Verified + Opinion)
+- Verified: the differentiators are well chosen. Every value carries a quote and location, and code checks the number against the source (R5, D2). A foreign-currency price is blocked until finance approves a rate (R15, D4). Missing is not zero (D5, R14). There is no automatic award (D6), a second role approves, and an award goes stale if inputs change (R31). The approver sees how much of the value is checked by code, checked by a person, or AI-read only (R29).
+- Opinion: a generic "upload quotes to ChatGPT" workflow cannot do R15, R29 and R31. Those are the moat, and the "approver sees what the award rests on" screen is the single most defensible moment in the product. README and PRD lead with the 5-format ingest, which any strong model now does.
+- Verified: the metrics do not match the differentiator. "Share of values checked by code, above 90 percent excluding photos" is a pipeline stat. "Wrong values reaching an approved award: zero" is good, but "how to measure" is "post-award audit against source documents", which no buyer will run. "Time to a comparison the buyer trusts" depends on a ledger timestamp for a feeling of trust, which is not captured.
+- Verified: the headline eval ("all 174 quoted lines, every price right", "15 of 15 traps") is on data the author built, from one run, and the docs say so (PRD §6, README). Photo-derived lines (28 of 175, per the note) have no code check, and the note itself calls this "the weakest spot".
+- Opinion: the unmeasured weak spot is the most commercially sensitive. The currency-blocked supplier is also the supplier with the photo, so the demo's one USD quote is both unconvertible and unchecked. In real RFQs, informal formats are often the cheapest suppliers, so the exceptions queue could be where the value sits and also where the buyer's patience runs out.
+
+### 3. The MVP boundary is coherent for a demo but leaves the adoption loop open (Verified + Opinion)
+- Verified: out of scope are real email, real sign-in, multi-event management, supplier-facing screens, ERP integration and learning from corrections (PRD §4, BRD §3). Roles are a switch, not a security boundary (D11). One RFQ at a time.
+- Opinion: this is a sensible cut for 48 hours. But it leaves no way to test the one hypothesis the whole product depends on (BRD §8): "Buyers are willing to review a short exception list in exchange for not retyping." Exception load is the adoption cliff. On the synthetic set, I can't find a number in the docs for how many exceptions a buyer must clear per event. The note says only that 27 values need a person for MetroPack alone (D2). If that is roughly 15 percent of lines for one of five suppliers, a real event may need dozens of reviews. The product trades retyping for triage, and nothing here shows the trade is a win.
+- Verified: the P0 list is large. 24 of 32 requirements are P0 and built. Nothing is ranked by buyer pain, and no requirement is cut for a reason other than "not built".
+- Opinion: the roadmap is only a "left out" list. It has no sequence, no entry criteria and no learning goals. The next step should be a pilot with one real buyer and 3 to 5 past RFQs, not email integration.
+- Opinion: a larger scope question is missing: the system's value falls to zero if suppliers' quotes are not comparable on commercial terms (freight "at actuals", payment terms, conditional discounts). The prototype excludes conditional discounts from recommendations (R27), which is safe, but total landed cost is not a stated goal, and a buyer who cares about that will not award from a unit-price table.
+
+## Strongest counter-argument against myself
+
+I am judging a 48-hour take-home as if it were a funded product. The docs already do what a reviewer should want: they label every number as unmeasured, they name the weakest spot, and they flag the "checked reads as correct" risk. Asking for interviews and pilot data is asking for something that cannot be built in the window. Also, the "trust layer is the product" position is itself an untested bet of mine: buyers might care less about provenance than about speed, and the approval screen may impress a reviewer more than it would change any real award. If speed is the real pain, the exceptions queue is a cost and not a feature, and my finding 2 would invert. I can't settle this from the files.
+
+## Recommendations (ranked)
+
+1. **Reframe the vision around "a defensible award", and put the trust layer first.** Rewrite the one-line vision and README intro around the approver's question ("what does this award rest on?"). Demote the 5-format ingest to "how we get there". Add one metric that matches it: share of awarded value that is code-checked or buyer-confirmed at approval, shown per event. (Cheap, doc and one derived number; the approval screen already shows the split.)
+2. **Quantify the exception burden on the demo set and set a ceiling.** Report exceptions per event (count, by severity, estimated minutes to clear) beside the 174-line result, and set a proposed limit (for example under 15 percent of lines) above which the product is a net loss. State this as the key adoption hypothesis in the PRD in place of the generic "buyers are willing" assumption.
+3. **Replace the "left out" list with a sequenced roadmap that begins with validation.** Step 1: five buyer interviews and 3 to 5 real past RFQs run through it, to measure format mix, lines per event and exception rate. Step 2: the second read for photos and the document-total check (the two known trust gaps, R11 and R12). Step 3: real email in/out and sign-in. Add one line on landed cost (freight, payment terms) as a decision for step 2 or 3, since unit price alone will not support an award.
