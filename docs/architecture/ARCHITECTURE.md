@@ -38,7 +38,8 @@ Store: Postgres (Supabase) when DATABASE_URL is set, otherwise .local-store on d
 2. Claude returns structured lines, each with a quote and a location. The raw output is cached by file hash, model and prompt version.
 3. `src/lib/extract/verify.ts` re-checks every value on each load. It looks for the number in the source text near the cited place. The result is one of: matched, relocated, elsewhere, not found, image read (photos), PDF unverified.
 4. Only matched and relocated count as checked by code. The others go to a person.
-5. Later documents can supersede earlier ones. Instruction-like text is flagged and ignored.
+5. Later documents can supersede earlier ones.
+6. Instruction-like text is flagged and ignored. The model is told to report it, and a separate code scan (`extract/injection.ts`) reads all parsed text, so a document that fools the model still raises a security exception. The document text is escaped so it cannot close the wrapper the prompt puts around it. A photo is read by the model only.
 
 Because verification runs on load, a change to the checker applies to values that were read earlier, without paying for a new read.
 
@@ -48,7 +49,7 @@ Because verification runs on load, a change to the checker applies to values tha
 
 ## 5. Award
 
-`src/lib/award` runs deterministic scenarios: the cheapest eligible quote per line, then moves to respect declared capacity, with an optional limit on suppliers. A scenario carries an input hash. A submitted award stores that hash, and it goes stale if the inputs change. The approval screen splits the award's value into code-checked, person-confirmed and AI-read-only.
+`src/lib/award` runs deterministic scenarios: the cheapest eligible quote per line, then moves to respect declared capacity, with an optional limit on suppliers. A scenario carries an input hash. A submitted award stores that hash, and it goes stale if the inputs change. The approval screen splits the award's value into code-checked, person-confirmed and AI-read-only. A submit is refused if an awarded price has no quote found in its source, and needs an explicit acknowledgement if any awarded price is AI-read only (a photo, an unverified PDF, or found elsewhere in the file).
 
 ## 6. Analyst
 
@@ -57,9 +58,9 @@ Because verification runs on load, a change to the checker applies to values tha
 ## 7. Trust and access
 
 - Roles buyer and approver are a switch sent as headers. They are not sign-in.
-- `DEMO_PASSCODE` gates every route that writes data or calls Claude. `APPROVER_PASSCODE` adds a PIN to finance actions.
+- `DEMO_PASSCODE` gates every route that writes data or calls Claude. `APPROVER_PASSCODE` adds a PIN to finance actions. In production finance actions are refused outright if no PIN is configured. Both are typed into an in-page password box.
 - Per-minute limits protect the analyst, copilot and clarification routes.
-- A hash-chained ledger records every decision. A stale-workspace header stops an old browser tab from writing into a fresh demo.
+- A hash-chained ledger records every decision; a demo reset archives the old entries instead of deleting them. A stale-workspace header stops an old browser tab from writing into a fresh demo.
 
 ## 8. Storage
 
@@ -73,7 +74,11 @@ Render web service (free plan, deploys by hand from GitHub) and a Supabase Postg
 
 | Layer | What |
 |---|---|
-| Unit and security | 119 tests, no network (vitest) |
+| Unit and security | 145 tests in 18 files, no network (vitest; run from PowerShell on Windows) |
 | Extraction eval | Stored model results scored against the answer key |
 | Analyst checks | Real Claude calls, pattern checks plus tool traces |
 | Browser | Playwright: accessibility on every screen, evidence panel, compare views, source chips, and a full demo path that makes real calls |
+
+## 11. Known limits
+
+Landed cost (freight, duties, payment terms) is not modelled and shows as a caveat. Roles are not sign-in. Numbers written in the analyst's prose are not re-checked by code, only those in its tables and charts. State and ledger are not written in one transaction. The Postgres ledger archive has no test against a real database. The extraction score (174 of 174 lines) is against an answer key this project wrote, on synthetic documents. The full list is in `docs/review/FAILURES.md` and `docs/review/TEST_REPORT.md`.
