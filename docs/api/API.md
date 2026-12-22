@@ -9,7 +9,7 @@ All routes are under `/api`. Responses are JSON unless noted. This is an interna
 | `x-demo-passcode` | Required on every route marked "gated" when `DEMO_PASSCODE` is set. |
 | `x-role` | `buyer` or `approver`. A demo switch, not sign-in. |
 | `x-actor` | Free-text name written to the ledger. |
-| `x-approver-passcode` | Required for finance actions when `APPROVER_PASSCODE` is set. |
+| `x-approver-passcode` | Required for finance actions when `APPROVER_PASSCODE` is set. In production with no `APPROVER_PASSCODE`, finance actions return 403 unless `ALLOW_OPEN_APPROVER=1`. |
 | `x-workspace` | The `seededAt` value the browser loaded. A write is refused with 409 if the demo was reset since. |
 
 ## Errors
@@ -62,7 +62,7 @@ Buyer decisions on values and the finance rate. Body is one of, by `kind`:
 | action | Fields | Role |
 |---|---|---|
 | `run` | params | open; returns the scenario without saving it |
-| `submit` | params, note, exclusionsAcknowledged | buyer |
+| `submit` | params, note, exclusionsAcknowledged, aiOnlyAcknowledged (optional) | buyer. Refused with 409 and a `gate` list if an awarded price has no matching quote in the document (`not_found`), or rests on a photo reading or unmatched evidence and `aiOnlyAcknowledged` is not true. Values a person accepted or corrected count as confirmed. |
 | `decide` | id, decision `APPROVED` or `REJECTED`, comment | approver |
 
 Scenario params include qualification mode, excluded or limited suppliers, a supplier-count limit, capacity on or off, a freight allowance, and a hypothetical USD rate (labelled not approved).

@@ -38,7 +38,13 @@ export function rateLimited(req: Request, bucket: string, perMinute: number): bo
  */
 export async function approverPinRefusal(req: Request, role: Role): Promise<Response | null> {
   const need = process.env.APPROVER_PASSCODE;
-  if (!need || role !== "approver") return null;
+  if (role !== "approver") return null;
+  if (!need) {
+    // A public deployment with no PIN would let anyone act as finance, so production refuses unless the owner opts in.
+    if (process.env.NODE_ENV === "production" && process.env.ALLOW_OPEN_APPROVER !== "1")
+      return json({ error: "Finance actions are switched off: the server has no APPROVER_PASSCODE set. Set one (or ALLOW_OPEN_APPROVER=1 for a private demo)." }, 403);
+    return null;
+  }
   const sent = req.headers.get("x-approver-passcode");
   if (sent === need) return null;
   if (sent) {

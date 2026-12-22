@@ -62,7 +62,7 @@ Settings in `.env`:
 - `ANTHROPIC_API_KEY` is required. `CLAUDE_MODEL` defaults to `claude-opus-5-5`.
 - `DATABASE_URL` is optional. Without it the app stores everything in `.local-store` on disk. With it, the app uses Postgres.
 - `DEMO_PASSCODE` is optional. If set, every action that writes data or calls Claude needs it.
-- `APPROVER_PASSCODE` is optional. If set, finance actions (approving a rate, approving or rejecting an award) need this PIN as well.
+- `APPROVER_PASSCODE` guards finance actions (approving a rate, approving or rejecting an award). Locally it is optional. In production, finance actions are refused while it is empty, unless you set `ALLOW_OPEN_APPROVER=1` for a private demo.
 
 The supplier documents are in `data/supplier_documents`, with the answer key in `data/golden_truth`. `npm run generate:data` rebuilds them.
 

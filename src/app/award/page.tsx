@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { awardDrift } from "@/lib/award/drift";
-import { evidenceLevels, type EvidenceLevels } from "@/lib/award/evidence";
+import { evidenceGate, evidenceLevels, type EvidenceLevels } from "@/lib/award/evidence";
 import type { ScenarioParams, ScenarioResult } from "@/lib/award/scenarios";
 import { Badge, Button, Card, PageTitle, qualTone, Ready } from "@/components/ui";
 import { inr, inrBig, supplierName, useWorkspace, when } from "@/components/workspace";
@@ -15,6 +15,7 @@ function Award() {
   const [gate, setGate] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [ack, setAck] = useState(false);
+  const [aiAck, setAiAck] = useState(false);
   const [comment, setComment] = useState<Record<string, string>>({});
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
   // Numeric what-if inputs: validate here so the buyer sees a plain message, not a schema error.
@@ -55,9 +56,10 @@ function Award() {
     setErr(null);
     setGate([]);
     try {
-      await api("/api/award", { action: "submit", params: p, note, exclusionsAcknowledged: ack });
+      await api("/api/award", { action: "submit", params: p, note, exclusionsAcknowledged: ack, aiOnlyAcknowledged: aiAck });
       setNote("");
       setAck(false);
+      setAiAck(false);
       await refresh();
     } catch (e) {
       const d = (e as Error & { data?: { gate?: string[] } }).data;
@@ -213,6 +215,19 @@ function Award() {
                 {r.unawardable.length > 0 && (
                   <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I acknowledge {r.unawardable.length} line(s) are excluded from this award</label>
                 )}
+                {(() => {
+                  const ev = evidenceGate(r.allocation, view!.computed);
+                  return (
+                    <>
+                      {ev.blocked.length > 0 && (
+                        <p role="alert" className="mt-2 rounded-md bg-rose-50 p-2 text-sm text-rose-800">{ev.blocked.length} awarded price(s) ({ev.blocked.join(", ")}) have no matching quote in the supplier&apos;s document. Confirm or correct them on the Comparison page before submitting.</p>
+                      )}
+                      {ev.needsAck.length > 0 && (
+                        <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={aiAck} onChange={(e) => setAiAck(e.target.checked)} /> I acknowledge {ev.needsAck.length} awarded price(s) ({ev.needsAck.join(", ")}) are AI-read only (photo or unmatched evidence) and are not confirmed by code or a person</label>
+                      )}
+                    </>
+                  );
+                })()}
                 <div className="mt-2 flex gap-2">
                   <input aria-label="Note for the approver" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the approver (why this scenario)" className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
                   <Button kind="primary" disabled={role !== "buyer" || note.trim().length < 3} title={role !== "buyer" ? "Switch to the buyer role to submit" : undefined} onClick={submit}>Submit</Button>

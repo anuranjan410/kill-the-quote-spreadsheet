@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { freshWorkspace } from "../helpers/fresh-workspace";
 
 let dir = "";
@@ -63,6 +63,22 @@ describe("role separation", () => {
       expect(yes.status).toBe(200);
     } finally {
       delete process.env.APPROVER_PASSCODE;
+    }
+  });
+  it("in production, finance actions are refused when no approver PIN is configured", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    delete process.env.APPROVER_PASSCODE;
+    delete process.env.ALLOW_OPEN_APPROVER;
+    try {
+      const r = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 84.6, source: "RBI ref" }, APPROVER));
+      expect(r.status).toBe(403);
+      expect((await r.json()).error).toMatch(/APPROVER_PASSCODE/);
+      process.env.ALLOW_OPEN_APPROVER = "1";
+      const open = await review(req({ kind: "approve_fx", currency: "USD", inrPerUnit: 84.6, source: "RBI ref" }, APPROVER));
+      expect(open.status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+      delete process.env.ALLOW_OPEN_APPROVER;
     }
   });
   it("an alternative spec needs a named Quality sign-off", async () => {

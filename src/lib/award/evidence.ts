@@ -31,3 +31,24 @@ export function evidenceLevels(allocation: { rfqLineId: string; supplierId: stri
   }
   return out;
 }
+
+export interface EvidenceGate {
+  /** Awarded lines whose price quote was never found in the supplier's document. Cannot be submitted. */
+  blocked: string[];
+  /** Awarded lines resting on a photo reading, an unmatched PDF or a misplaced quote. The buyer must acknowledge them. */
+  needsAck: string[];
+}
+
+/** What stops, or needs a person's yes, before an award is filed. A value a person accepted or corrected counts as confirmed. Pure. */
+export function evidenceGate(allocation: { rfqLineId: string; supplierId: string }[], c: Computed): EvidenceGate {
+  const out: EvidenceGate = { blocked: [], needsAck: [] };
+  for (const a of allocation) {
+    const row = c.lines.find((r) => r.line.id === a.rfqLineId);
+    const cell = row?.cells[a.supplierId] ?? row?.alternatives[a.supplierId] ?? null;
+    if (!cell || cell.buyerDecision) continue;
+    const s = cell.evidence?.status;
+    if (s === "not_found") out.blocked.push(a.rfqLineId);
+    else if (s === "image_read" || s === "pdf_unverified" || s === "elsewhere") out.needsAck.push(a.rfqLineId);
+  }
+  return out;
+}

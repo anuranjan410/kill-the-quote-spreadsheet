@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { evidenceGate } from "@/lib/award/evidence";
 import { runScenario } from "@/lib/award/scenarios";
 import type { AwardRecord } from "@/lib/domain/types";
 import { updateMeta } from "@/lib/workspace/state";
@@ -9,7 +10,7 @@ import { ParamsSchema } from "@/lib/award/params";
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("run"), params: ParamsSchema }),
-  z.object({ action: z.literal("submit"), params: ParamsSchema, note: z.string().min(3), exclusionsAcknowledged: z.boolean() }),
+  z.object({ action: z.literal("submit"), params: ParamsSchema, note: z.string().min(3), exclusionsAcknowledged: z.boolean(), aiOnlyAcknowledged: z.boolean().default(false) }),
   z.object({ action: z.literal("decide"), id: z.string(), decision: z.enum(["APPROVED", "REJECTED"]), comment: z.string().min(3) }),
 ]);
 
@@ -38,6 +39,9 @@ export async function POST(req: Request) {
     if (r.params.applyConditionalDiscounts) gate.push("Award totals may not include conditional discounts; submit the base case.");
     if (r.params.qualification !== "pass_only") gate.push("Only suppliers that passed qualification can be awarded; set qualification to pass only (resolve review items first).");
     if (!r.allocation.length) gate.push("This scenario awards no lines.");
+    const ev = evidenceGate(r.allocation, computed);
+    if (ev.blocked.length) gate.push(`${ev.blocked.length} awarded price(s) (${ev.blocked.join(", ")}) have no matching quote in the supplier's document. Confirm or correct each value first, or exclude the supplier.`);
+    if (ev.needsAck.length && !b.aiOnlyAcknowledged) gate.push(`${ev.needsAck.length} awarded price(s) (${ev.needsAck.join(", ")}) rest on a photo reading or evidence that code could not match. Confirm each value, or acknowledge that they are AI-read only.`);
     if (gate.length) return json({ error: "Award gate", gate }, 409);
     const rec: AwardRecord = {
       id: nanoid(8),
@@ -58,7 +62,7 @@ export async function POST(req: Request) {
       return existing ? m : { ...m, awards: [...m.awards, rec] };
     });
     if (existing) return json({ ok: true, award: existing, duplicate: true, message: "This award is already waiting for approval." });
-    await ledger({ actor, role, type: "award_submitted", subject: `award:${rec.id}`, after: { total: rec.total, lines: rec.allocation.length, excluded: rec.excluded.length, inputHash: rec.inputHash, params: b.params }, reason: b.note });
+    await ledger({ actor, role, type: "award_submitted", subject: `award:${rec.id}`, after: { total: rec.total, lines: rec.allocation.length, excluded: rec.excluded.length, inputHash: rec.inputHash, params: b.params, aiOnlyAcknowledged: ev.needsAck.length ? ev.needsAck : undefined }, reason: b.note });
     return json({ ok: true, award: rec });
   }
 

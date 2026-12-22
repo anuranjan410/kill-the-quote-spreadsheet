@@ -10,7 +10,7 @@ Nothing secret goes in the repo. Keys and passcodes are typed into the Render da
 - Have an Anthropic API key ready. It is the same one in your local `.env`.
 - Decide two passcodes and write them down:
   - `DEMO_PASSCODE`: needed for anything that writes data or calls Claude. Reviewers will type it once. Put it on the Links page of the submission.
-  - `APPROVER_PASSCODE`: the extra PIN for finance actions. Optional, but it makes the buyer and finance roles mean something.
+  - `APPROVER_PASSCODE`: the extra PIN for finance actions. Required for finance actions on the live site. Without it, approving a rate or an award is refused.
 
 Reading the comparison needs no passcode. The data is synthetic.
 
