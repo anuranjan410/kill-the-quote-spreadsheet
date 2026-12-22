@@ -63,12 +63,12 @@ export function PageTitle({ title, sub, right }: { title: string; sub?: React.Re
 }
 
 const NAV = [
+  { href: "/copilot", label: "RFx copilot" },
   { href: "/", label: "Inbox" },
   { href: "/compare", label: "Comparison" },
   { href: "/exceptions", label: "Exceptions" },
   { href: "/analyst", label: "Ask the analyst" },
   { href: "/award", label: "Award" },
-  { href: "/copilot", label: "RFx copilot" },
   { href: "/ledger", label: "Ledger" },
 ];
 

@@ -81,4 +81,4 @@ Body: `{ question, history? }`. Returns the answer text, any tables and charts, 
 
 ### `POST /api/reset`
 
-Re-seeds the inbox and clears decisions. The extraction cache is kept.
+Re-seeds the inbox and clears decisions. The extraction cache is kept. The previous ledger is moved to an archive (table `ledger_archive` in Postgres, `ledger-archive.json` in the file store), not deleted; the live ledger starts again at 1.

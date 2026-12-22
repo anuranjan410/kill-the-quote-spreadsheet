@@ -31,5 +31,7 @@ export interface Store {
   getFile(id: string): Promise<StoredFile | null>;
   appendEvent(e: LedgerEventInput): Promise<LedgerEvent>;
   listEvents(): Promise<LedgerEvent[]>;
+  /** Starts a fresh ledger for a new workspace. The old events are moved to an archive, never deleted. */
   resetLedger(): Promise<void>;
+  listArchivedEvents(): Promise<LedgerEvent[]>;
 }

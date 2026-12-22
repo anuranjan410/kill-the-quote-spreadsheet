@@ -55,6 +55,18 @@ describe.each(stores)("%s contract", (_name, make) => {
     expect(await s.getFile(`${ns}nope`)).toBeNull();
   });
 
+  it("a ledger reset archives the old events instead of deleting them", async () => {
+    await s.resetLedger();
+    const tag = `keep-${Date.now()}`;
+    await s.appendEvent({ actor: "t", role: "system", type: "test", subject: `${tag}-1` });
+    await s.appendEvent({ actor: "t", role: "system", type: "test", subject: `${tag}-2` });
+    await s.resetLedger();
+    expect(await s.listEvents()).toEqual([]);
+    const archived = (await s.listArchivedEvents()).filter((e) => e.subject.startsWith(tag));
+    expect(archived.map((e) => e.subject)).toEqual([`${tag}-1`, `${tag}-2`]);
+    expect(verifyChain(archived)).toBeNull();
+  });
+
   it("keeps an intact hash chain, also with concurrent appends", async () => {
     await s.resetLedger();
     await Promise.all(Array.from({ length: 10 }, (_, i) => s.appendEvent({ actor: "t", role: "system", type: "test", subject: `e${i}` })));

@@ -99,7 +99,20 @@ export class FileStore implements Store {
   async listEvents() {
     return (await this.readJSON<LedgerEvent[]>(this.ledgerPath())) ?? [];
   }
+  private archivePath() {
+    return path.join(this.root, "ledger-archive.json");
+  }
   resetLedger() {
-    return this.lock(() => this.writeJSON(this.ledgerPath(), []));
+    return this.lock(async () => {
+      const old = (await this.readJSON<LedgerEvent[]>(this.ledgerPath())) ?? [];
+      if (old.length) {
+        const archive = (await this.readJSON<LedgerEvent[]>(this.archivePath())) ?? [];
+        await this.writeJSON(this.archivePath(), [...archive, ...old]);
+      }
+      await this.writeJSON(this.ledgerPath(), []);
+    });
+  }
+  async listArchivedEvents() {
+    return (await this.readJSON<LedgerEvent[]>(this.archivePath())) ?? [];
   }
 }

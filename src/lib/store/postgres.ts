@@ -80,6 +80,16 @@ export class PostgresStore implements Store {
   }
   async resetLedger() {
     await this.init();
-    await this.sql`delete from ledger`;
+    await this.sql.begin(async (tx) => {
+      await tx`create table if not exists ledger_archive (id bigserial primary key, archived_at text not null, seq integer not null, at text not null, event jsonb not null)`;
+      await tx`insert into ledger_archive (archived_at, seq, at, event) select ${new Date().toISOString()}, seq, at, event from ledger order by seq`;
+      await tx`delete from ledger`;
+    });
+  }
+  async listArchivedEvents() {
+    await this.init();
+    await this.sql`create table if not exists ledger_archive (id bigserial primary key, archived_at text not null, seq integer not null, at text not null, event jsonb not null)`;
+    const rows = await this.sql`select event from ledger_archive order by id asc`;
+    return rows.map((r) => r.event as LedgerEvent);
   }
 }

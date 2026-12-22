@@ -75,6 +75,8 @@ npx tsx scripts/analyst-eval.mts   # analyst conversation checks (real Claude ca
 npm run e2e                    # browser tests, needs the app running on port 3210
 ```
 
+On Windows, run `npm test` from PowerShell or cmd. From Git Bash the test runner sometimes starts with "no tests" (an environment fault I could not trace); the same command from PowerShell was stable in my runs.
+
 The browser tests include an accessibility scan of every screen. One of them, `demo-path`, resets the workspace and makes real Claude calls. The others use saved readings only.
 
 The last extraction eval found all 174 quoted lines, with no invented ones, and every price right as written. It handled all 15 planted traps and all five qualification results. The analyst checks passed 10 of 10. The full tables are in [tests/extraction/RESULTS.md](tests/extraction/RESULTS.md) and [tests/extraction/ANALYST.md](tests/extraction/ANALYST.md).

@@ -83,7 +83,7 @@ function Award() {
 
   return (
     <div>
-      <PageTitle title="Award scenarios" sub="Code builds each scenario: cheapest eligible quote per line, then moves volume where a supplier's monthly capacity runs out, then (optionally) the best set of at most N suppliers. Humans submit and approve." right={<a href={exportUrl} className="rounded-md bg-white px-3 py-1.5 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-50">Download this scenario (Excel)</a>} />
+      <PageTitle title="Award scenarios" sub="Code builds each scenario: cheapest eligible quote per line, then moves volume where a supplier's monthly capacity runs out, then (optionally) the best set of at most N suppliers. Humans submit and approve. This is a lowest-eligible-price scenario on quoted prices, ex-GST and ex-freight. Landed cost (freight, duties, payment terms) is not modelled; freight shows as a caveat." right={<a href={exportUrl} className="rounded-md bg-white px-3 py-1.5 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-50">Download this scenario (Excel)</a>} />
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
         <Card className="h-fit space-y-3 p-4 text-sm">
           <label className="flex flex-col gap-1">
