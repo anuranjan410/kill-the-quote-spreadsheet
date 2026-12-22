@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, PageTitle, Ready } from "@/components/ui";
+import { Button, Card, PageIntro, PageTitle, Ready } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { draftProblems, type RfqDraft } from "@/lib/copilot/validate";
 
@@ -102,6 +102,8 @@ function Copilot() {
   return (
     <div className="mx-auto max-w-5xl">
       <PageTitle title="RFx copilot" sub="Describe what you need in plain words. Claude drafts the RFQ (lines, mandatory questions with pass rules, terms, suppliers, timeline) and lists what it had to assume. You edit, then release. Releasing only writes to the outbox." />
+      <PageIntro purpose="Turn a plain description of what you need into a draft request for quotes (RFQ) that suppliers can answer." next="Describe the need, create the draft, check every assumption, then release it to suppliers." />
+      <p className="mb-3 text-sm text-slate-700"><span aria-hidden="true">✎ </span>The draft is a suggestion from the AI. A person must review and edit it before it is released. Release only places invitations in the outbox, nothing is emailed in this prototype.</p>
       <Card className="p-4">
         <p className="text-sm font-medium">Start from an example</p>
         <div className="mt-1 flex flex-wrap gap-2">

@@ -6,7 +6,7 @@ import { resolveCitation, type CitationData } from "@/lib/analyst/cite";
 import type { Artifact } from "@/lib/analyst/tools";
 import type { Cell } from "@/lib/compute";
 import { CellDrawer } from "@/components/cell-drawer";
-import { Badge, Button, Card, PageTitle, Ready } from "@/components/ui";
+import { Badge, Button, Card, PageIntro, PageTitle, Ready } from "@/components/ui";
 import { inrBig, supplierName, useWorkspace } from "@/components/workspace";
 
 interface Msg {
@@ -182,6 +182,9 @@ function Analyst() {
   return (
     <div className="mx-auto max-w-4xl">
       <PageTitle title="Ask the analyst" sub="Claude answers from the live comparison by calling the same code the screens use. It does no arithmetic of its own: totals come from tools, and charts are checked against tool results." right={msgs.length > 0 && <Button kind="ghost" onClick={() => setMsgs([])}>New conversation</Button>} />
+      <PageIntro purpose="Ask questions about the quotes in plain words. Answers use the same figures as the Comparison and Award pages." next="Pick an example question or type your own, then open a source chip to check any number." />
+      <p className="mb-3 text-xs text-slate-700"><span className="font-semibold">How answers are made: </span>numbers are calculated by code, the AI only explains them, and every number links to its source. A struck-through source means it was not found, so treat that claim as unchecked.</p>
+      {msgs.length === 0 && <p className="mb-1 text-sm font-medium">Example questions (click one to ask it)</p>}
       {msgs.length === 0 && (
         <div className="grid gap-2 sm:grid-cols-2">
           {SUGGESTIONS.map((s) => (

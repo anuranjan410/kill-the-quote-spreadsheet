@@ -28,7 +28,7 @@ describe("workflow stages", () => {
     const f = { ...base, docs: { total: 12, read: 12, working: 0, failed: 0 }, blockedLines: 30 };
     expect(get(f, "collect").status).toBe("COMPLETED");
     expect(get(f, "compare").status).toBe("NEEDS_ATTENTION");
-    expect(get(f, "compare").detail).toMatch(/30 lines/);
+    expect(get(f, "compare").detail).toMatch(/30 supplier prices/);
   });
   it("open exceptions need attention and name the next action; zero means completed", () => {
     const read = { ...base, docs: { total: 12, read: 12, working: 0, failed: 0 } };

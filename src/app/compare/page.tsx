@@ -6,7 +6,8 @@ import { CellDrawer } from "@/components/cell-drawer";
 import { CoverageView } from "@/components/compare/coverage-view";
 import { HeatmapView } from "@/components/compare/heatmap-view";
 import { ViewTabs, isViewId, panelId, tabId, type ViewId } from "@/components/compare/view-tabs";
-import { Badge, Button, PageTitle, cx, qualTone, Ready } from "@/components/ui";
+import { Button, PageIntro, PageTitle, StatusBadge, cx, qualTone, Ready } from "@/components/ui";
+import { COMPARABILITY, MISSING, QUALIFICATION } from "@/lib/copy/labels";
 import { inr, inrBig, useWorkspace } from "@/components/workspace";
 
 const CELL = {
@@ -47,7 +48,7 @@ function Compare() {
     <div>
       <PageTitle
         title="Comparison"
-        sub="₹ per RFQ unit, ex-GST. Green = comparable · amber = comparable with a stated assumption · red = excluded from totals until resolved. Click any cell for its source."
+        sub="Each cell is one supplier's price for one RFQ line. Click a cell to see where the number came from."
         right={
           <>
             <label className="flex items-center gap-2 text-sm">
@@ -57,13 +58,15 @@ function Compare() {
           </>
         }
       />
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <PageIntro purpose="Compare every supplier's price, line by line, on the same unit and currency." next="Open any cell marked caveat or blocked, then go to Exceptions to resolve what blocks the totals." nextHref="/exceptions" nextLabel="Go to Exceptions" />
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <ViewTabs value={tab} onChange={pickTab} />
         <details className="text-xs text-slate-700">
           <summary className="cursor-pointer">Why no pie or line chart?</summary>
           <p className="mt-1 max-w-md">Supplier totals are not parts of one whole, and five pies can&apos;t be compared accurately: the coverage bars show the same counts on one scale. Lines and suppliers are categories, not a time series, so a line chart would suggest a trend that isn&apos;t there. Award share is on the Award page.</p>
         </details>
       </div>
+      <p className="mb-2 text-xs text-slate-700">How to read this: values are rupees per RFQ unit, ex-GST. The lowest eligible price on each line is tagged. Blocked and not-quoted cells are left out of totals, not counted as zero.</p>
       <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)}>
       {tab === "heatmap" && <HeatmapView c={c} rows={rows} onOpen={(s, l) => setOpen({ s, l })} />}
       {tab === "coverage" && <CoverageView c={c} />}
@@ -78,7 +81,7 @@ function Compare() {
               {sups.map((s) => (
                 <th scope="col" key={s.supplier.id} className="px-2 py-2 text-left align-top font-semibold">
                   <div>{s.supplier.name.replace(/ (Pvt Ltd|LLP|Industries|Global|Solutions)$/g, "")}</div>
-                  <Badge tone={qualTone(s.qualification.status)}>{s.qualification.status.replace("_", " ")}</Badge>
+                  <StatusBadge map={QUALIFICATION} code={s.qualification.status} tone={qualTone(s.qualification.status)} />
                 </th>
               ))}
             </tr>
@@ -115,14 +118,16 @@ function Compare() {
                           {/* Accessible name = supplier + line, then exactly the visible text (WCAG 2.5.3 label in name). */}
                           <span className="sr-only">{s.supplier.name} {r.line.id}: </span>
                           <span className={cx("tabular", best && "font-bold underline decoration-2 underline-offset-2")}>
-                            {notQuoted ? "not quoted" : cell.inrPerUnit !== null ? inr(cell.inrPerUnit) : "blocked"}
+                            <span aria-hidden="true" className="mr-1 font-semibold">{notQuoted ? "–" : COMPARABILITY[cell.comparability].icon}</span>
+                            {notQuoted ? "not quoted" : cell.comparability === "BLOCKED" || cell.inrPerUnit === null ? "blocked" : inr(cell.inrPerUnit)}
                           </span>
                           {best && <span className="ml-1 rounded bg-emerald-700 px-1 text-xs font-medium text-white">lowest</span>}
-                          {cell.comparability === "BLOCKED" && cell.inrPerUnit !== null && <span className="ml-1 text-xs">(excluded)</span>}
+                          {!notQuoted && cell.comparability === "PARTIALLY_COMPARABLE" && cell.inrPerUnit !== null && <span className="ml-1 text-xs" title={COMPARABILITY.PARTIALLY_COMPARABLE.help}>caveat</span>}
+                          {cell.comparability === "BLOCKED" && !notQuoted && <span className="ml-1 text-xs" title={COMPARABILITY.BLOCKED.help}>(excluded from totals)</span>}
                           {cheapestIneligible && <span className="ml-1 text-xs" title="Cheapest quote on this line, but it cannot be awarded">{cell.moqConflict ? "(MOQ > qty)" : "(ineligible)"}</span>}
                           {alt && <span className="ml-1 rounded bg-teal-200 px-1 text-xs text-teal-900">alt</span>}
                           {cell.buyerDecision && <span className="ml-1 text-xs text-blue-700" title={cell.buyerDecision}>●</span>}
-                          <div className="line-clamp-2 text-xs" title={cell.reasons[0] ?? undefined}>{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
+                          <div className="line-clamp-2 text-xs" title={cell.reasons[0] ?? undefined}>{cell.reasons[0] ?? cell.caveats.find((x) => !/^Freight/.test(x)) ?? (notQuoted ? MISSING.NOT_QUOTED : cell.raw ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "?"} ${cell.raw.basis}` : "")}</div>
                         </button>
                       </td>
                     );
@@ -133,7 +138,7 @@ function Compare() {
           </tbody>
           <tfoot className="border-t-2 border-slate-300 bg-slate-50">
             <tr>
-              <th scope="row" className="px-3 py-2 text-left">Comparable total (only lines that are not blocked)</th>
+              <th scope="row" className="px-3 py-2 text-left">Comparable total (only lines that are not blocked; blocked lines are not counted as zero)</th>
               {sups.map((s) => (
                 <td key={s.supplier.id} className="px-2 py-2 align-top">
                   <div className="font-semibold tabular">{s.linesIncluded ? inrBig(s.comparableValue) : "—"}</div>
@@ -145,7 +150,7 @@ function Compare() {
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-600">
-        Lowest = cheapest comparable price from a supplier that passed qualification. The green &ldquo;lowest&rdquo; tag marks it. A cheaper quote that cannot be awarded (supplier did not pass, or minimum order above the quantity) is tagged &ldquo;ineligible&rdquo;. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
+        Legend: ✓ comparable, ! comparable with a caveat, ✕ cannot compare yet (blocked), – not quoted (not the same as free). Lowest = cheapest comparable price from a supplier that passed qualification. The green &ldquo;lowest&rdquo; tag marks it. A cheaper quote that cannot be awarded (supplier did not pass, or minimum order above the quantity) is tagged &ldquo;ineligible&rdquo;. Totals are not comparable across suppliers when they cover different lines; use the <a className="text-blue-700 underline" href="/award">award scenarios</a> for a like-for-like total. {view!.computed.fxApproved.length ? `USD rate approved: ₹${view!.computed.fxApproved.at(-1)!.inrPerUnit}.` : "No USD rate approved yet, so USD quotes are excluded."}
       </p>
       </>
       )}

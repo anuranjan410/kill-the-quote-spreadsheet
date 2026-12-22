@@ -19,8 +19,8 @@ function shade(x: HeatCell) {
 }
 
 function label(x: HeatCell, best: number | null) {
-  if (x.state === "not_quoted") return "—";
-  if (x.state === "excluded") return "excluded";
+  if (x.state === "not_quoted") return "– not quoted";
+  if (x.state === "excluded") return "✕ blocked";
   if (best === null || x.pct === null) return inr(x.price);
   if (x.pct === 0) return "best";
   return `${x.pct > 0 ? "+" : ""}${x.pct}%`;
@@ -89,7 +89,7 @@ export function HeatmapView({ c, rows, onOpen }: { c: Computed; rows: Computed["
         </table>
       </div>
       <p className="px-3 py-2 text-xs text-slate-600">
-        Key: <span className="rounded bg-sky-50 px-1 ring-1 ring-sky-700">best</span> · <span className="rounded bg-sky-100 px-1">up to 5%</span> · <span className="rounded bg-sky-200 px-1">6–15%</span> · <span className="rounded bg-sky-300 px-1">16–30%</span> · <span className="rounded bg-sky-800 px-1 text-white">over 30%</span> · * has a caveat · — not quoted.
+        Key: <span className="rounded bg-sky-50 px-1 ring-1 ring-sky-700">best</span> · <span className="rounded bg-sky-100 px-1">up to 5%</span> · <span className="rounded bg-sky-200 px-1">6–15%</span> · <span className="rounded bg-sky-300 px-1">16–30%</span> · <span className="rounded bg-sky-800 px-1 text-white">over 30%</span> · * has a caveat · ✕ blocked, left out of totals · – not quoted (not the same as free).
       </p>
     </figure>
   );

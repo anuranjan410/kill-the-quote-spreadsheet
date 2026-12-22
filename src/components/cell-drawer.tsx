@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Cell } from "@/lib/compute";
 import { valueTrail, type ChipKind } from "@/lib/compute/trail";
 import { EvidenceViewer } from "./evidence";
-import { Badge, Button, compTone } from "./ui";
+import { COMPARABILITY, EVIDENCE, MISSING } from "@/lib/copy/labels";
+import { Badge, Button, StatusBadge, compTone } from "./ui";
 import { inr, supplierName, useWorkspace, when } from "./workspace";
 
 export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void }) {
@@ -76,6 +77,23 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
   const corrected = cell.buyerDecision?.startsWith("Corrected");
   const trail = valueTrail(cell);
   const excIds = view!.computed.exceptions.filter((e) => e.supplierId === cell.supplierId && e.rfqLineId === cell.rfqLineId).map((e) => e.id);
+  // One plain sentence: what this value is, whether it is checked, what to do next.
+  const evLabel = cell.evidence ? EVIDENCE[cell.evidence.status] : null;
+  const what = notReadYet
+    ? "This supplier's documents have not been read yet."
+    : !cell.raw
+      ? `${MISSING.NOT_QUOTED}.`
+      : cell.raw.price === null
+        ? `${MISSING.UNREADABLE}.`
+        : `This is the price the supplier quoted for this line${corrected ? ", with your correction applied" : ""}.`;
+  const checked = notReadYet || !cell.raw
+    ? ""
+    : cell.buyerDecision
+      ? ` A person has decided on it: ${cell.buyerDecision}.`
+      : evLabel
+        ? ` Checked against the document: ${evLabel.text.toLowerCase()}.`
+        : " It has not been checked against a document.";
+  const nextStep = notReadYet ? "Go to the Inbox and press Process all." : trail.chip.next ? `Next: ${trail.chip.next}` : "Nothing more to do here unless you disagree with it.";
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/30" onClick={onClose}>
@@ -102,31 +120,34 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
         </div>
 
         <section className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-200 p-3 text-sm">
+          <p className="col-span-2 text-sm text-slate-800">
+            {what}
+            {checked} {nextStep}
+          </p>
           <div>
             <p className="text-xs text-slate-600">Quoted (as written)</p>
             <p className="font-medium">
               {notReadYet
                 ? "Not read yet"
                 : corrected && original
-                  ? `${original.currency ?? ""} ${original.price ?? "unreadable"} ${original.basis}`
+                  ? `${original.currency ?? ""} ${original.price ?? MISSING.UNREADABLE} ${original.basis}`
                   : cell.raw
-                    ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? "unreadable"} ${cell.raw.basis}`
-                    : "Not quoted"}
+                    ? `${cell.raw.currency ?? ""} ${cell.raw.price ?? MISSING.UNREADABLE} ${cell.raw.basis}`
+                    : MISSING.NOT_QUOTED}
             </p>
             {corrected && cell.raw && <p className="text-xs text-blue-800">Buyer correction used: {cell.raw.currency} {cell.raw.price} {cell.raw.basis}</p>}
           </div>
           <div>
             <p className="text-xs text-slate-600">Comparable price</p>
-            <p className="font-semibold tabular">{cell.inrPerUnit !== null ? `${inr(cell.inrPerUnit)} per ${line.uom}` : "—"}</p>
+            <p className="font-semibold tabular">{cell.inrPerUnit !== null ? `${inr(cell.inrPerUnit)} per ${line.uom}` : "None yet. Not counted as zero"}</p>
           </div>
           <div className="col-span-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <TrustChip kind={trail.chip.kind} label={trail.chip.label} />
               {/* One verdict chip, not two: a blocked cell is already marked blocked by the trust chip. */}
-              {!(trail.chip.kind === "blocked" && cell.comparability === "BLOCKED") && <Badge tone={compTone(cell.comparability)}>{cell.comparability.replace("_", " ").toLowerCase()}</Badge>}
+              {!(trail.chip.kind === "blocked" && cell.comparability === "BLOCKED") && <StatusBadge map={COMPARABILITY} code={cell.comparability} tone={compTone(cell.comparability)} />}
               {cell.buyerDecision && <Badge tone="blue">{cell.buyerDecision}</Badge>}
             </div>
-            {trail.chip.next && <p className="mt-1 text-xs text-slate-700">Next: {trail.chip.next}</p>}
           </div>
           {cell.formula && (
             <div className="col-span-2">
@@ -186,7 +207,8 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
 
         {cell.evidence && (
           <section className="mt-5">
-            <h3 className="mb-2 text-sm font-semibold">Source evidence</h3>
+            <h3 className="text-sm font-semibold">Source evidence</h3>
+            <p className="mb-2 text-xs text-slate-600">The supplier&apos;s own document, with the quoted text highlighted.</p>
             <EvidenceViewer key={cell.evidence.docId} ev={cell.evidence} />
           </section>
         )}
@@ -268,7 +290,7 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
             <ol className="space-y-1 text-sm">
               {cell.history.map((h, i) => (
                 <li key={i} className={h.superseded ? "text-slate-400 line-through" : ""}>
-                  {when(h.receivedAt)} · {h.filename} ({h.kind}): {h.currency} {h.price ?? "—"} {h.basis} <code className="text-xs">{h.locator}</code>
+                  {when(h.receivedAt)} · {h.filename} ({h.kind}): {h.currency} {h.price ?? "price could not be read"} {h.basis} <code className="text-xs">{h.locator}</code>
                 </li>
               ))}
             </ol>

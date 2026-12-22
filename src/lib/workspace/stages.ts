@@ -11,6 +11,8 @@ export interface StageFacts {
   /** Lines (all suppliers) that are blocked from comparison. */
   blockedLines: number;
   blocking: number;
+  /** Of the blocking items, how many need the buyer (the rest wait for finance). Optional. */
+  blockingForBuyer?: number;
   review: number;
   awards: { pending: number; approved: number; rejected: number; stale: number };
 }
@@ -55,7 +57,7 @@ export function computeStages(f: StageFacts): Stage[] {
   const compare: Stage = (() => {
     const base = { key: "compare" as const, n: 3, name: "Compare", owner: "Buyer" as const, href: "/compare" };
     if (!anyRead) return { ...base, status: "NOT_STARTED", detail: "Waiting for documents", next: "Read the documents first" };
-    if (f.blockedLines > 0) return { ...base, status: "NEEDS_ATTENTION", detail: `${plural(f.blockedLines, "line")} cannot be compared yet`, next: "Open a blocked cell to see why" };
+    if (f.blockedLines > 0) return { ...base, status: "NEEDS_ATTENTION", detail: `${plural(f.blockedLines, "supplier price")} cannot be compared yet`, next: "Open a blocked cell to see why" };
     return { ...base, status: "COMPLETED", detail: "All quoted lines are comparable", next: "Review the comparison" };
   })();
 
@@ -63,7 +65,7 @@ export function computeStages(f: StageFacts): Stage[] {
     const base = { key: "resolve" as const, n: 4, name: "Resolve issues", owner: "Buyer and finance" as const, href: "/exceptions" };
     if (!anyRead) return { ...base, status: "NOT_STARTED", detail: "Waiting for documents", next: "Read the documents first" };
     if (f.blocking > 0 || f.review > 0)
-      return { ...base, status: "NEEDS_ATTENTION", detail: `${f.blocking} blocking, ${f.review} to check`, next: f.blocking > 0 ? "Resolve the blocking items" : "Check the flagged items" };
+      return { ...base, status: "NEEDS_ATTENTION", detail: `${f.blocking} blocking${f.blockingForBuyer !== undefined && f.blockingForBuyer !== f.blocking ? ` (${f.blockingForBuyer} need the buyer, ${f.blocking - f.blockingForBuyer} wait for finance)` : ""}, ${f.review} to check`, next: f.blocking > 0 ? "Resolve the blocking items" : "Check the flagged items" };
     return { ...base, status: "COMPLETED", detail: "No open issues", next: "Move on to the award" };
   })();
 
@@ -72,7 +74,7 @@ export function computeStages(f: StageFacts): Stage[] {
     if (!anyRead) return { ...base, status: "NOT_STARTED", detail: "Waiting for documents", next: "Read the documents first" };
     if (award.stale > 0) return { ...base, status: "NEEDS_ATTENTION", detail: "The data changed after the award was submitted", next: "Re-run and resubmit the award" };
     if (award.rejected > 0 && award.approved === 0 && award.pending === 0) return { ...base, status: "NEEDS_ATTENTION", detail: "Finance rejected the award", next: "Read the reason and resubmit" };
-    if (award.pending > 0) return { ...base, status: "READY_FOR_REVIEW", detail: "Waiting for finance approval", next: "Finance approves or rejects" };
+    if (award.pending > 0) return { ...base, status: "READY_FOR_REVIEW", detail: "Finance has not decided yet", next: "Finance approves or rejects" };
     if (award.approved > 0) return { ...base, status: "COMPLETED", detail: "Award approved", next: "Raise the purchase order outside this prototype" };
     return { ...base, status: "IN_PROGRESS", detail: "No award submitted yet", next: "Build a scenario and submit it" };
   })();

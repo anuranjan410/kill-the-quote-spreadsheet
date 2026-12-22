@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { Evidence } from "@/lib/domain/types";
-import { Badge } from "./ui";
+import { EVIDENCE } from "@/lib/copy/labels";
+import { StatusBadge } from "./ui";
 
 interface Unit {
   locator: string;
@@ -24,13 +25,13 @@ function loadPreview(id: string) {
   return cache.get(id)!;
 }
 
-const EV_LABEL: Record<string, { tone: "green" | "amber" | "red" | "teal" | "grey"; text: string; help: string }> = {
-  matched: { tone: "green", text: "evidence found at stated location", help: "Code found the quoted text exactly where the AI said it was." },
-  relocated: { tone: "amber", text: "evidence found nearby", help: "Code found the quoted text, but not at the exact location the AI gave." },
-  elsewhere: { tone: "amber", text: "found elsewhere in the document", help: "Code found this text only far from where the AI said. Common numbers appear in many places, so check it belongs to this line." },
-  not_found: { tone: "red", text: "evidence not found", help: "Code could not find the quoted text in the document. Treat the value as unverified." },
-  image_read: { tone: "teal", text: "AI read only (photo)", help: "Photos have no text layer, so code cannot check this. It is the AI's reading only: compare it with the image." },
-  pdf_unverified: { tone: "amber", text: "PDF text not checkable", help: "The PDF's text layer could not confirm the quote." },
+const EV_TONE: Record<string, "green" | "amber" | "red" | "teal" | "grey"> = {
+  matched: "green",
+  relocated: "amber",
+  elsewhere: "amber",
+  not_found: "red",
+  image_read: "teal",
+  pdf_unverified: "amber",
 };
 
 function rowOf(loc: string) {
@@ -53,12 +54,7 @@ function Highlight({ text, quote }: { text: string; quote: string }) {
 }
 
 export function EvidenceStatus({ ev }: { ev: Evidence }) {
-  const l = EV_LABEL[ev.status] ?? { tone: "grey" as const, text: ev.status, help: "" };
-  return (
-    <Badge tone={l.tone} title={l.help}>
-      {l.text}
-    </Badge>
-  );
+  return <StatusBadge map={EVIDENCE} code={ev.status} tone={EV_TONE[ev.status] ?? "grey"} />;
 }
 
 export function EvidenceViewer({ ev }: { ev: Evidence }) {

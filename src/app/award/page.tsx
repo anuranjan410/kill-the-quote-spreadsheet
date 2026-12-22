@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { awardDrift } from "@/lib/award/drift";
 import { evidenceGate, evidenceLevels, type EvidenceLevels } from "@/lib/award/evidence";
 import type { ScenarioParams, ScenarioResult } from "@/lib/award/scenarios";
-import { Badge, Button, Card, PageTitle, qualTone, Ready } from "@/components/ui";
+import { Badge, Button, Card, PageIntro, PageTitle, qualTone, Ready, StatusBadge } from "@/components/ui";
+import { QUALIFICATION } from "@/lib/copy/labels";
+import { AwardSummary } from "@/components/award-summary";
 import { inr, inrBig, supplierName, useWorkspace, when } from "@/components/workspace";
 
 function Award() {
@@ -84,6 +86,8 @@ function Award() {
   return (
     <div>
       <PageTitle title="Award scenarios" sub="Code builds each scenario: cheapest eligible quote per line, then moves volume where a supplier's monthly capacity runs out, then (optionally) the best set of at most N suppliers. Humans submit and approve. This is a lowest-eligible-price scenario on quoted prices, ex-GST and ex-freight. Landed cost (freight, duties, payment terms) is not modelled; freight shows as a caveat." right={<a href={exportUrl} className="rounded-md bg-white px-3 py-1.5 text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-50">Download this scenario (Excel)</a>} />
+      <PageIntro purpose="Build an award scenario from the comparison, send it to finance, and record the decision." next="Check the decision summary, then submit with a note. Finance approves or rejects." />
+      {r && <div className="mb-4"><AwardSummary r={r} computed={view!.computed} awards={view!.awards} name={name} /></div>}
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
         <Card className="h-fit space-y-3 p-4 text-sm">
           <label className="flex flex-col gap-1">
@@ -99,7 +103,7 @@ function Award() {
             {view!.computed.suppliers.map((s) => (
               <label key={s.supplier.id} className="flex min-h-7 items-center gap-2">
                 <input type="checkbox" checked={p.excludeSuppliers?.includes(s.supplier.id) ?? false} onChange={(e) => set({ excludeSuppliers: e.target.checked ? [...(p.excludeSuppliers ?? []), s.supplier.id] : (p.excludeSuppliers ?? []).filter((x) => x !== s.supplier.id) })} />
-                {s.supplier.name} <Badge tone={qualTone(s.qualification.status)}>{s.qualification.status.replace("_", " ")}</Badge>
+                {s.supplier.name} <StatusBadge map={QUALIFICATION} code={s.qualification.status} tone={qualTone(s.qualification.status)} />
               </label>
             ))}
           </fieldset>

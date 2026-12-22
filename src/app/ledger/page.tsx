@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Button, Card, PageTitle, Ready } from "@/components/ui";
+import { Badge, Button, Card, PageIntro, PageTitle, Ready } from "@/components/ui";
 import { useWorkspace, when } from "@/components/workspace";
 
 interface Ev {
@@ -16,6 +16,17 @@ interface Ev {
   reason?: string;
   hash: string;
   prevHash: string;
+}
+
+/** Inferred only from the recorded role and actor name. Anything unclear is called a recorded action. */
+function origin(e: Ev): { icon: string; text: string; tone: "grey" | "blue" | "teal" } {
+  if (e.role === "system") {
+    if (/^AI\b/i.test(e.actor)) return { icon: "✦", text: "By the AI", tone: "teal" };
+    return { icon: "⚙", text: "By code", tone: "grey" };
+  }
+  if (/_drafted$/.test(e.type)) return { icon: "•", text: "Recorded action", tone: "grey" };
+  if (e.role && e.actor) return { icon: "☺", text: "By a person", tone: "blue" };
+  return { icon: "•", text: "Recorded action", tone: "grey" };
 }
 
 function Ledger() {
@@ -40,6 +51,7 @@ function Ledger() {
           </>
         }
       />
+      <PageIntro purpose="A permanent record of every action on this workspace: documents received, AI extraction, approvals, awards and resets. Entries are hash-chained, so they cannot be edited or removed without breaking the chain." next="Check that the chain shows intact, then filter by person, supplier or line to trace a decision back to who made it and why." />
       <input aria-label="Filter ledger" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter (e.g. award, L05, Amit)" className="mb-3 w-full max-w-sm rounded-md border border-slate-300 px-2 py-1 text-sm" />
       <Card className="overflow-auto">
         <table className="w-full text-sm">
@@ -51,7 +63,10 @@ function Ledger() {
               <tr key={e.seq} className="border-t border-slate-100 align-top">
                 <td className="px-3 py-1.5 tabular">{e.seq}</td>
                 <td className="px-3 py-1.5 whitespace-nowrap">{when(e.at)}</td>
-                <td className="px-3 py-1.5">{e.actor} <span className="text-xs text-slate-600">({e.role})</span></td>
+                <td className="px-3 py-1.5">
+                  {e.actor} <span className="text-xs text-slate-600">({e.role})</span>
+                  <div className="mt-0.5">{(() => { const o = origin(e); return <Badge tone={o.tone} title={`Worked out from the recorded actor and role (${e.role})`}><span aria-hidden="true">{o.icon}</span>{o.text}</Badge>; })()}</div>
+                </td>
                 <td className="px-3 py-1.5"><Badge tone={/approved/.test(e.type) ? "green" : /reject|fail/.test(e.type) ? "red" : /award|fx/.test(e.type) ? "blue" : "grey"}>{e.type.replace(/_/g, " ")}</Badge></td>
                 <td className="px-3 py-1.5"><code className="text-xs">{e.subject}</code></td>
                 <td className="px-3 py-1.5 text-xs text-slate-700">

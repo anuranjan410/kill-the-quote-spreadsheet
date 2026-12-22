@@ -5,8 +5,59 @@ import { exceptionOwner } from "@/components/my-work";
 import type { Cell } from "@/lib/compute";
 import type { OutboxMessage } from "@/lib/domain/types";
 import { CellDrawer } from "@/components/cell-drawer";
-import { Badge, Button, Card, Empty, PageTitle, sevTone, Ready } from "@/components/ui";
+import { Button, Card, Empty, PageIntro, PageTitle, StatusBadge, sevTone, Ready } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
+import { EVIDENCE, MISSING, SEVERITY, label } from "@/lib/copy/labels";
+import type { Exception } from "@/lib/compute";
+
+const ACTION_TEXT: Record<string, string> = {
+  approve_fx: "Approve a USD rate",
+  accept_value: "Check and accept the value",
+  correct_value: "Correct the value",
+  reject_value: "Reject the value",
+  pick_formula_value: "Choose which price is right",
+  accept_alternative: "Decide on the alternative",
+  confirm_historical: "Confirm the earlier quote",
+  draft_question: "Ask the supplier",
+};
+
+function impactOf(e: Exception): string {
+  if (e.severity === "info") return "Nothing is held out of the totals because of this.";
+  if (e.type === "EXTRACTION_FAILED") return "Nothing from this document is in the totals.";
+  if (e.type === "MOQ") return "Award scenarios pass over this quote.";
+  if (e.severity === "blocking" && e.rfqLineId) return "This line is excluded from totals. It is not counted as zero.";
+  if (e.severity === "blocking") return "Blocks the supplier from being compared until resolved.";
+  return "Still in the totals, but a person should confirm it.";
+}
+
+function requiredAction(e: Exception): string {
+  const acts = e.actions.map((a) => ACTION_TEXT[a] ?? a.replace(/_/g, " "));
+  if (acts.length) return acts.join(", or ");
+  return e.type === "EXTRACTION_FAILED" ? "Retry reading this file from the Inbox" : "Read and note. No action is offered here";
+}
+
+/** One compact line of facts under each exception: owner, impact, action, evidence, status. */
+function Facts({ e, cell }: { e: Exception; cell?: Cell }) {
+  const owner = exceptionOwner(e) === "approver" ? "Finance approver" : "Buyer";
+  const ev = cell?.evidence;
+  return (
+    <dl className="mt-1 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-slate-700">
+      <dt className="font-medium text-slate-600">Owner</dt><dd>{owner}</dd>
+      <dt className="font-medium text-slate-600">Effect</dt><dd>{impactOf(e)}</dd>
+      <dt className="font-medium text-slate-600">To do</dt><dd>{requiredAction(e)}</dd>
+      {cell && (
+        <>
+          <dt className="font-medium text-slate-600">Source</dt>
+          <dd>
+            {cell.sourceFile ?? MISSING.UNREADABLE}
+            {ev ? <>, {ev.locator}{" "}<StatusBadge map={EVIDENCE} code={ev.status} tone={ev.status === "not_found" ? "red" : ev.status === "matched" || ev.status === "relocated" ? "green" : "amber"} /></> : null}
+          </dd>
+        </>
+      )}
+      <dt className="font-medium text-slate-600">Status</dt><dd>Open. It disappears from this list once resolved.</dd>
+    </dl>
+  );
+}
 
 function Exceptions() {
   const { view, api, refresh, role } = useWorkspace();
@@ -70,13 +121,27 @@ function Exceptions() {
             <div role="group" aria-label="Filter by severity" className="flex gap-1">
               {(["all", "blocking", "review", "info"] as const).map((s) => (
                 <Button key={s} small kind={sev === s ? "primary" : "secondary"} onClick={() => setSev(s)}>
-                  {s === "all" ? `Any severity (${scoped.length})` : `${s} (${counts[s]})`}
+                  {s === "all" ? `Any severity (${scoped.length})` : `${label(SEVERITY, s).text} (${counts[s]})`}
                 </Button>
               ))}
             </div>
           </div>
         }
       />
+      <PageIntro
+        purpose="Everything the system would not decide on its own, grouped by supplier, with who acts and what to do."
+        next={counts.blocking ? `Resolve the ${counts.blocking} item(s) that block the totals, then check the rest.` : "Check the items marked Check this, or ask suppliers about them."}
+        nextHref="/compare"
+        nextLabel="Back to comparison"
+      />
+      <ul className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-700" aria-label="What the severities mean">
+        {(["blocking", "review", "info"] as const).map((s) => (
+          <li key={s} className="flex items-center gap-1.5">
+            <StatusBadge map={SEVERITY} code={s} tone={sevTone(s)} />
+            <span>{s === "blocking" ? "Affected lines are left out of the totals until resolved." : s === "review" ? "Counted, but a person should confirm it." : "Good to know. Nothing to resolve."}</span>
+          </li>
+        ))}
+      </ul>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="tone" className="text-slate-700">Clarification email tone</label>
         <select id="tone" value={tone} onChange={(e) => setTone(e.target.value as typeof tone)} className="rounded-md border border-slate-300 bg-white px-2 py-1">
@@ -136,10 +201,11 @@ function Exceptions() {
                         />
                         <div className="flex-1 text-sm">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Badge tone={sevTone(g.items[0].severity)}>{g.items[0].severity}</Badge>
+                            <StatusBadge map={SEVERITY} code={g.items[0].severity} tone={sevTone(g.items[0].severity)} />
                             <span className="max-w-[62ch] font-medium">{g.items.length} lines: {g.cause}</span>
                           </div>
                           {g.hint && <p className="mt-0.5 max-w-[60ch] text-slate-700">{g.hint}</p>}
+                          <Facts e={g.items[0]} />
                           <details className="mt-1">
                             <summary className="cursor-pointer text-xs text-blue-700">Show the {g.items.length} lines</summary>
                             <div className="mt-1 flex flex-wrap gap-1">
@@ -176,11 +242,12 @@ function Exceptions() {
                       />
                       <div className="flex-1 text-sm">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone={sevTone(e.severity)}>{e.severity}</Badge>
-                          {e.rfqLineId && <code className="text-xs">{e.rfqLineId}</code>}
+                          <StatusBadge map={SEVERITY} code={e.severity} tone={sevTone(e.severity)} />
+                          {e.rfqLineId && <code className="text-xs" title="Affected RFQ line">Line {e.rfqLineId}</code>}
                           <span className="max-w-[62ch] font-medium">{title}</span>
                         </div>
                         {e.detail && e.detail !== title && !title.includes(e.detail) && <p className="mt-0.5 max-w-[60ch] text-slate-600">{e.detail}</p>}
+                        <Facts e={e} cell={cell} />
                       </div>
                       {cell && (
                         <Button small onClick={() => setOpen(cell)}>

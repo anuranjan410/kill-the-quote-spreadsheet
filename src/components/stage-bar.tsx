@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { awardDrift } from "@/lib/award/drift";
 import { computeStages, STAGE_STATUS_LABEL, type StageFacts, type StageStatus } from "@/lib/workspace/stages";
+import { exceptionOwner } from "./my-work";
 import { cx } from "./ui";
 import { useWorkspace } from "./workspace";
 
@@ -31,6 +32,7 @@ export function StageBar() {
     },
     blockedLines: c.suppliers.reduce((n, s) => n + s.coverage.blocked, 0),
     blocking: exc.filter((e) => e.severity === "blocking").length,
+    blockingForBuyer: exc.filter((e) => e.severity === "blocking" && exceptionOwner(e) === "buyer").length,
     review: exc.filter((e) => e.severity === "review").length,
     awards: {
       pending: view.awards.filter((a) => a.status === "PENDING_APPROVAL" && a.inputHash === c.inputHash).length,

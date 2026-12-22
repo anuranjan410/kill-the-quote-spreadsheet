@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MyWork } from "@/components/my-work";
-import { Badge, Button, Card, PageTitle, docTone, qualTone, Ready } from "@/components/ui";
+import { Badge, Button, Card, PageIntro, PageTitle, StatusBadge, docTone, qualTone, Ready } from "@/components/ui";
 import { inrBig, when, useWorkspace } from "@/components/workspace";
+import { DOCUMENT, QUALIFICATION, label } from "@/lib/copy/labels";
 import { docChecksLine } from "@/lib/extract/summary";
 
 const FORMAT: Record<string, string> = {
@@ -75,8 +76,15 @@ function Inbox() {
               {working ? "Reading…" : todo.length ? `Process all (${todo.length})` : "All processed"}
             </Button>
             <Button kind="ghost" onClick={reset}>Reset demo</Button>
+            <span className="text-xs text-slate-600">Reset clears all decisions.</span>
           </>
         }
+      />
+      <PageIntro
+        purpose="The supplier files for this RFQ arrive here. Each supplier card shows what has been read, whether the questionnaire passes, how many price lines can be compared, and whether the supplier is ready for a decision."
+        next={done < docs.length ? "Press Process all so Claude reads every file." : "Open the comparison to see prices side by side."}
+        nextHref={done < docs.length ? undefined : "/compare"}
+        nextLabel="Go to comparison"
       />
       {msg && <p role="alert" className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800">{msg}</p>}
       {done > 0 && <MyWork />}
@@ -84,6 +92,17 @@ function Inbox() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {view!.computed.suppliers.map((s) => {
           const unread = !s.documents.some((d) => d.status === "extracted");
+          const readCount = s.documents.filter((d) => d.status === "extracted").length;
+          const allRead = readCount === s.documents.length;
+          const qs = s.qualification.status;
+          const blockedLines = s.coverage.blocked;
+          const reason = !allRead
+            ? `${s.documents.length - readCount} of ${s.documents.length} documents are not read yet`
+            : qs === "FAIL" || qs === "NEEDS_REVIEW"
+              ? `Questionnaire: ${label(QUALIFICATION, qs).text.toLowerCase()}`
+              : blockedLines > 0
+                ? `${blockedLines} price ${blockedLines === 1 ? "line cannot" : "lines cannot"} be compared yet`
+                : null;
           return (
           <Card key={s.supplier.id} className="flex flex-col p-4">
             <div className="flex items-start justify-between gap-2">
@@ -91,7 +110,6 @@ function Inbox() {
                 <h2 className="font-semibold">{s.supplier.name}</h2>
                 <p className="text-xs text-slate-600">{s.supplier.contactName} · {s.supplier.city}</p>
               </div>
-              {unread ? <Badge tone="grey">NOT READ YET</Badge> : <Badge tone={qualTone(s.qualification.status)} title="Result of the mandatory questionnaire">{s.qualification.status.replace("_", " ")}</Badge>}
             </div>
 
             <ul className="mt-3 space-y-1.5">
@@ -105,7 +123,7 @@ function Inbox() {
                       <a className="truncate text-blue-700 hover:underline" href={`/api/documents/${encodeURIComponent(d.id)}/file`} target="_blank" rel="noreferrer" title="Open the original file">
                         {d.filename}
                       </a>
-                      <Badge tone={docTone(d.status)}>{d.status === "processing" ? "reading…" : d.status}</Badge>
+                      <StatusBadge map={DOCUMENT} code={d.status} tone={docTone(d.status)} />
                       {(d.status === "failed" || d.status === "extracted") && (
                         <Button small kind="ghost" title={d.status === "failed" ? "Try again" : "Read again (uses the cache unless the file changed)"} onClick={() => process([d.id], true)}>
                           ↻
@@ -124,21 +142,39 @@ function Inbox() {
               })}
             </ul>
 
+            <dl className="mt-auto space-y-1 pt-3 text-sm">
+              <div className="flex flex-wrap items-center gap-x-2">
+                <dt className="w-32 shrink-0 text-xs text-slate-600">Documents</dt>
+                <dd>{readCount} of {s.documents.length} read</dd>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <dt className="w-32 shrink-0 text-xs text-slate-600">Questionnaire</dt>
+                <dd>{unread ? <span className="text-slate-600">Not read yet</span> : <StatusBadge map={QUALIFICATION} code={qs} tone={qualTone(qs)} />}</dd>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <dt className="w-32 shrink-0 text-xs text-slate-600">Price comparability</dt>
+                <dd>
+                  {unread
+                    ? <span className="text-slate-600">Not read yet</span>
+                    : `${s.coverage.comparable} comparable, ${s.coverage.partial} with a caveat, ${blockedLines} cannot compare yet, ${s.coverage.notQuoted} not quoted`}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <dt className="w-32 shrink-0 text-xs font-semibold text-ink">Ready for decision?</dt>
+                <dd className="font-medium">{reason ? <span><span aria-hidden="true">✕</span> No. {reason}</span> : <span><span aria-hidden="true">✓</span> Yes</span>}</dd>
+              </div>
+            </dl>
             {unread ? (
-              <p className="mt-auto pt-3 text-sm text-slate-600">Documents not read yet. Press <b>Process all</b> to have Claude read them; prices and the questionnaire appear here.</p>
+              <p className="pt-3 text-sm text-slate-600">Documents not read yet. Press <b>Process all</b> to have Claude read them; prices and the questionnaire appear here.</p>
             ) : (
-            <div className="mt-auto pt-3">
+            <div className="pt-3">
               <p className="text-sm">
-                <span className="font-semibold tabular">{s.linesIncluded ? inrBig(s.comparableValue) : "—"}</span>{" "}
-                <span className="text-slate-600">comparable value</span>
+                <span className="font-semibold tabular">{s.linesIncluded ? inrBig(s.comparableValue) : "Not available"}</span>{" "}
+                <span className="text-slate-600">{s.linesIncluded ? "value of comparable lines only" : "no comparable lines yet"}</span>
               </p>
               <p className="text-xs text-slate-600">{s.coverageLine}</p>
               <div className="mt-2 flex flex-wrap gap-1">
-                <Badge tone="green">{s.coverage.comparable} comparable</Badge>
-                {s.coverage.partial > 0 && <Badge tone="amber">{s.coverage.partial} with caveat</Badge>}
-                {s.coverage.blocked > 0 && <Badge tone="red">{s.coverage.blocked} blocked</Badge>}
-                {s.coverage.notQuoted > 0 && <Badge tone="grey">{s.coverage.notQuoted} not quoted</Badge>}
-                {s.coverage.alternatives > 0 && <Badge tone="teal">{s.coverage.alternatives} alternative</Badge>}
+                {s.coverage.alternatives > 0 && <Badge tone="teal">{s.coverage.alternatives} alternative offered</Badge>}
                 {s.suspicious.length > 0 && <Badge tone="red" title="Text inside the document tried to instruct the AI. It was ignored.">⚠ instruction-like text ignored</Badge>}
                 {s.gstAnomaly && <Badge tone="amber" title={s.gstAnomaly}>GST note</Badge>}
               </div>
@@ -161,8 +197,8 @@ function Inbox() {
       </div>
 
       <Card className="mt-6 border-blue-200 p-4">
-        <h2 className="font-semibold">Reviewer&apos;s tour: things worth trying</h2>
-        <p className="text-sm text-slate-600">The supplier files contain planted traps. Each step shows how the app handles one.</p>
+        <h2 className="font-semibold">Reviewer&apos;s tour</h2>
+        <p className="text-sm text-slate-600">The files contain planted traps. Each step shows how the app handles one.</p>
         <ol className="mt-2 grid list-decimal gap-x-8 gap-y-1 pl-5 text-sm text-slate-700 md:grid-cols-2">
           <li>Press <b>Process all</b>: five formats (Excel, PDF, Word, photo, email) are read by Claude.</li>
           <li><Link className="text-blue-700 underline" href="/compare">Comparison</Link>: open Northstar L05. The Excel formula says 43, the file shows 4.3. Pick one.</li>
