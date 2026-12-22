@@ -1,8 +1,11 @@
+import { connection } from "next/server";
 import { docChecks } from "@/lib/extract/summary";
 import { getMeta } from "@/lib/workspace/state";
 import { getView, json } from "@/lib/workspace/view";
 
 export async function GET() {
+  // Read at request time only: a build must never open the database.
+  await connection();
   const { state, computed } = await getView();
   const { seededAt } = await getMeta();
   return json({
