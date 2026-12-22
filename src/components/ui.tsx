@@ -34,7 +34,7 @@ export const docTone = (s: string): Tone => (s === "extracted" ? "green" : s ===
 
 export function Button({ children, onClick, kind = "secondary", disabled, type = "button", title, small }: { children: React.ReactNode; onClick?: () => void; kind?: "primary" | "secondary" | "danger" | "ghost"; disabled?: boolean; type?: "button" | "submit"; title?: string; small?: boolean }) {
   const k = {
-    primary: "bg-slate-900 text-white hover:bg-slate-700 disabled:bg-slate-400",
+    primary: "bg-brand text-white hover:bg-brand-hover disabled:bg-slate-500",
     secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:text-slate-400",
     danger: "bg-rose-600 text-white hover:bg-rose-500 disabled:bg-rose-300",
     ghost: "text-slate-700 hover:bg-slate-100 disabled:text-slate-400",
@@ -54,7 +54,7 @@ export function PageTitle({ title, sub, right }: { title: string; sub?: React.Re
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
+        <h1 className="text-xl font-semibold text-ink">{title}</h1>
         {sub && <p className="mt-0.5 max-w-[60ch] text-sm text-slate-600">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
@@ -89,7 +89,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {NAV.map((n) => {
               const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
               return (
-                <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className={cx("rounded-md px-2.5 py-1 text-sm", active ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100")}>
+                <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className={cx("rounded-md px-2.5 py-1 text-sm", active ? "bg-brand text-white" : "text-slate-700 hover:bg-slate-100")}>
                   {n.label}
                   {n.href === "/" && blocking > 0 && <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 text-xs text-white" title="Items that need you">{blocking}</span>}
                 </Link>

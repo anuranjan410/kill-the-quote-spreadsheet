@@ -3,6 +3,10 @@
 @theme inline {
   --font-sans: var(--font-plex-sans);
   --font-mono: var(--font-plex-mono);
+  /* Inspired by the colours on a public enterprise-procurement marketing site; no logos or imagery are used. */
+  --color-brand: #373192; /* indigo: primary actions, active navigation (white on it is 11:1) */
+  --color-brand-hover: #2a2573;
+  --color-ink: #201045; /* deep purple: headings */
 }
 
 html {
@@ -11,7 +15,7 @@ html {
 
 body {
   font-family: var(--font-plex-sans), system-ui, sans-serif;
-  background: #f8fafc; /* slate-50, so short pages do not end in white */
+  background: #f4f7fb; /* pale blue-grey, so short pages do not end in white */
 }
 
 /* WCAG AA: placeholders at least 4.5:1 on white and slate-50 */
