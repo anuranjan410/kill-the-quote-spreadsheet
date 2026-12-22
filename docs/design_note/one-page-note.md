@@ -26,6 +26,7 @@ On the synthetic set the system found all 174 quoted lines, with every price rig
 - Real sign-in. Roles are a switch with optional passcodes. A real build needs single sign-on and per-category permissions.
 - A second read of photos by another model. 28 of 175 extracted lines come from the photo, and nothing but the buyer checks them today. This is the weakest spot.
 - A check of each document's stated total against its own lines. It needs a prompt change and a paid re-read of everything.
+- Landed cost. Freight, duties and payment terms are flagged, not added to totals, so the split is on quoted prices only.
 - Learning from corrections, many RFQs at once, supplier-side screens and negotiation.
 
 ## What worries me
