@@ -116,3 +116,16 @@ describe("a failed mandatory answer can be overridden, with a reason on the reco
     expect(r.status).toBe(403);
   });
 });
+
+describe("certificate holder check on the real documents", () => {
+  it("does not wrongly flag a genuine certificate", async () => {
+    const { getView } = await import("@/lib/workspace/view");
+    const q1 = (id: string) => (async () => (await getView()).computed.suppliers.find((s) => s.supplier.id === id)!.qualification.checks.find((c) => c.questionId === "Q1")!)();
+    for (const id of ["northstar", "ecoboard", "zenith"]) {
+      const c = await q1(id);
+      expect(c.reason, id).not.toMatch(/issued to/);
+    }
+    const pc = await q1("primecorr"); // overridden earlier in this file, so either still failing or overridden with a name
+    expect(pc.result === "FAIL" || Boolean(pc.overriddenBy)).toBe(true);
+  });
+});

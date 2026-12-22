@@ -29,11 +29,21 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
   useEffect(() => {
     // Move focus into the dialog after the click/keypress that opened it has finished.
     const raf = requestAnimationFrame(() => ref.current?.focus());
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return onClose();
+      if (e.key !== "Tab" || !ref.current) return;
+      // Keep keyboard focus inside the open drawer: Tab from the last control goes to the first, and back.
+      const items = [...ref.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1], at = document.activeElement;
+      const inside = ref.current.contains(at);
+      if (e.shiftKey && (at === first || at === ref.current || !inside)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (at === last || !inside)) { e.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", keys);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("keydown", esc);
+      window.removeEventListener("keydown", keys);
     };
   }, [onClose]);
 
@@ -112,7 +122,8 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
           <div className="col-span-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <TrustChip kind={trail.chip.kind} label={trail.chip.label} />
-              <Badge tone={compTone(cell.comparability)}>{cell.comparability.replace("_", " ").toLowerCase()}</Badge>
+              {/* One verdict chip, not two: a blocked cell is already marked blocked by the trust chip. */}
+              {!(trail.chip.kind === "blocked" && cell.comparability === "BLOCKED") && <Badge tone={compTone(cell.comparability)}>{cell.comparability.replace("_", " ").toLowerCase()}</Badge>}
               {cell.buyerDecision && <Badge tone="blue">{cell.buyerDecision}</Badge>}
             </div>
             {trail.chip.next && <p className="mt-1 text-xs text-slate-700">Next: {trail.chip.next}</p>}
@@ -181,7 +192,7 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
         )}
 
         {/* Actions: after the evidence, so the buyer sees the source before deciding. */}
-        <section className="mt-4">
+        <section aria-label="Decide" className="sticky bottom-0 -mx-5 -mb-5 mt-4 max-h-[55vh] overflow-y-auto border-t border-slate-200 bg-white px-5 pb-5 pt-3 shadow-[0_-6px_10px_-6px_rgba(15,23,42,0.15)]">
           <h3 className="mb-2 text-sm font-semibold">Decide</h3>
           {notReadYet ? (
             <p className="text-sm text-slate-700">This supplier&apos;s documents have not been read yet. Go to the Inbox and press Process all.</p>

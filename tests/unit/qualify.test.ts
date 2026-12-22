@@ -47,3 +47,47 @@ describe("leadTimeDays", () => {
     expect(leadTimeDays(undefined)).toBeNull();
   });
 });
+import { holderMatchesSupplier } from "../../src/lib/compute/qualify";
+
+describe("holderMatchesSupplier: a certificate must belong to the supplier", () => {
+  it("accepts the supplier's own name, ignoring case, punctuation and company suffixes", () => {
+    expect(holderMatchesSupplier("Northstar Packaging Industries", "Northstar Packaging Industries")).toBe(true);
+    expect(holderMatchesSupplier("PRIMECORR CONTAINERS PRIVATE LIMITED", "PrimeCorr Containers Pvt Ltd")).toBe(true);
+    expect(holderMatchesSupplier("M/s EcoBoard Solutions LLP", "EcoBoard Solutions LLP")).toBe(true);
+    expect(holderMatchesSupplier("Zenith Corrugators", "Zenith Corrugators")).toBe(true);
+  });
+  it("accepts a holder that adds a site or trading detail to the same name", () => {
+    expect(holderMatchesSupplier("Northstar Packaging Industries, Bhosari MIDC, Pune", "Northstar Packaging Industries")).toBe(true);
+  });
+  it("rejects another company's certificate", () => {
+    expect(holderMatchesSupplier("Apex Cartons Pvt Ltd", "Zenith Corrugators")).toBe(false);
+    expect(holderMatchesSupplier("Northstar Plastics Industries", "Northstar Packaging Industries")).toBe(false);
+  });
+  it("does not guess when the holder is not stated", () => {
+    expect(holderMatchesSupplier(null, "Zenith Corrugators")).toBe(true);
+    expect(holderMatchesSupplier("", "Zenith Corrugators")).toBe(true);
+  });
+});
+
+import { normalisePrice } from "../../src/lib/compute/normalise";
+import type { RfqLine } from "../../src/lib/domain/types";
+
+describe("normalisePrice: a unit that does not match the RFQ unit", () => {
+  const roll = { id: "L20", uom: "rolls", weightKgPerUnit: 6.5 } as unknown as RfqLine;
+  const sets = { id: "L15", uom: "sets", weightKgPerUnit: 0.15 } as unknown as RfqLine;
+  it("holds the price when it is quoted per a unit that cannot be converted", () => {
+    const r = normalisePrice(40, "INR", { per: 1, unit: "sheets" }, roll, []);
+    expect(r.inrPerUnit).toBeNull();
+    expect(r.blocked).toMatch(/sheets.*rolls/i);
+  });
+  it("still converts a matching unit, a per-kg price and a per-bundle price", () => {
+    expect(normalisePrice(40, "INR", { per: 1, unit: "rolls" }, roll, []).inrPerUnit).toBe(40);
+    expect(normalisePrice(10, "INR", { per: 1, unit: "kg" }, roll, []).inrPerUnit).toBe(65);
+    expect(normalisePrice(100, "INR", { per: 1, unit: "bundle", bundleSize: 10 }, roll, []).inrPerUnit).toBe(10);
+  });
+  it("keeps accepting a price per piece on a set line, and says so", () => {
+    const r = normalisePrice(1.5, "INR", { per: 1, unit: "pcs" }, sets, []);
+    expect(r.blocked).toBeNull();
+    expect(r.inrPerUnit).toBe(1.5);
+  });
+});

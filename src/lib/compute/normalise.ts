@@ -37,7 +37,8 @@ export function normalisePrice(
     perUnit = perUnit / basis.bundleSize;
     steps.push(`÷ ${basis.bundleSize} per bundle`);
   } else if (basis.unit !== line.uom && !(basis.unit === "pcs" && line.uom !== "pcs")) {
-    caveats.push(`Quoted per ${basis.unit}, RFQ unit is ${line.uom}`);
+    // A different unit that code cannot convert (sheets for rolls, rolls for sets) must not win a line on a guess.
+    return { inrPerUnit: null, blocked: `Quoted per ${basis.unit}, but the RFQ unit is ${line.uom}; ask the supplier to restate the price per ${line.uom}`, caveats, formula: steps.join(" ") };
   }
 
   if (currency === "USD") {

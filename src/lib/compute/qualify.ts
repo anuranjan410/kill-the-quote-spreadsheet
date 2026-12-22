@@ -1,4 +1,5 @@
 import type { Evidence, Override, Policy, Qualification, Rfq } from "../domain/types";
+import { SUPPLIERS } from "../seed/suppliers";
 import type { MergedSupplier } from "./merge";
 
 export interface QualCheck {
@@ -58,6 +59,20 @@ export function statedDays(s: string): number | null {
 const isNo = (s: string) => answerPolarity(s) === "no";
 const isYes = (s: string) => answerPolarity(s) === "yes";
 
+const COMPANY_WORDS = new Set(["pvt", "private", "ltd", "limited", "llp", "llc", "inc", "co", "company", "m", "s", "ms", "the"]);
+const nameTokens = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((t) => t && !COMPANY_WORDS.has(t));
+
+/**
+ * A certificate has to belong to the supplier that sent it. Every significant word of the supplier's name must appear in the
+ * holder named on the certificate. A holder that is not stated is not held against the supplier: nothing to compare.
+ */
+export function holderMatchesSupplier(holder: string | null | undefined, supplierName: string): boolean {
+  if (!holder || !holder.trim()) return true;
+  const have = new Set(nameTokens(holder));
+  const need = nameTokens(supplierName);
+  return need.length > 0 && need.every((t) => have.has(t));
+}
+
 export function qualify(rfq: Rfq, m: MergedSupplier, policy: Policy, overrides: Override[], supplierId: string): QualificationResult {
   const ans = (id: string) => m.answers.get(id) ?? null;
   const checks: QualCheck[] = [];
@@ -69,8 +84,11 @@ export function qualify(rfq: Rfq, m: MergedSupplier, policy: Policy, overrides: 
   {
     const a = ans("Q1");
     const certs = m.certificates.filter((c) => /9001/.test(c.type));
+    const supplierName = SUPPLIERS.find((x) => x.id === supplierId)?.name ?? "";
     const valid = certs.filter((c) => c.validUntil && c.validUntil >= rfq.closesAt);
-    if (!a && certs.length === 0) push("Q1", "NOT_STATED", "No answer and no certificate received");
+    const foreign = valid.length > 0 && valid.every((c) => !holderMatchesSupplier(c.holder, supplierName));
+    if (foreign) push("Q1", "NEEDS_REVIEW", `Certificate ${valid[0].certNumber ?? ""} is issued to "${valid[0].holder}", not to ${supplierName}`, a, valid[0].evidence, valid[0].filename);
+    else if (!a && certs.length === 0) push("Q1", "NOT_STATED", "No answer and no certificate received");
     else if (a && isNo(a.answer)) push("Q1", "FAIL", "Supplier states no ISO 9001 certification");
     else if (valid.length) push("Q1", "PASS", `Certificate ${valid[0].certNumber ?? ""} valid until ${valid[0].validUntil}`, a, valid[0].evidence, valid[0].filename);
     else if (certs.length) {
