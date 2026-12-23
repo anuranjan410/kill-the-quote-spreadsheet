@@ -289,7 +289,7 @@ export function CellDrawer({ cell, onClose }: { cell: Cell; onClose: () => void 
             <h3 className="mb-2 text-sm font-semibold">History across documents</h3>
             <ol className="space-y-1 text-sm">
               {cell.history.map((h, i) => (
-                <li key={i} className={h.superseded ? "text-slate-400 line-through" : ""}>
+                <li key={i} className={h.superseded ? "text-slate-600 line-through" : ""}>
                   {when(h.receivedAt)} · {h.filename} ({h.kind}): {h.currency} {h.price ?? "price could not be read"} {h.basis} <code className="text-xs">{h.locator}</code>
                 </li>
               ))}

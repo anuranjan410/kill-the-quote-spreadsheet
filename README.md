@@ -4,7 +4,7 @@ A prototype that helps a buyer draft an RFQ, reads whatever the suppliers send b
 
 It was built for Aerchain's product take-home. Every supplier, price and document in it is made up.
 
-- Live app: https://kill-the-quote-spreadsheet-uozq.onrender.com (writes need the demo passcode; reads are open)
+- Live app: https://kill-the-quote-spreadsheet-uozq.onrender.com (writes need the demo passcode; reads are open). Finance approval is refused there until an approver passcode is set on the server.
 - Walkthrough video and analyst conversation video: to be added
 - One-page note on what I decided and left out: [docs/design_note/one-page-note.md](docs/design_note/one-page-note.md)
 
@@ -20,15 +20,17 @@ The category is corrugated packaging. The RFQ has 30 lines and an eight-question
 
 ## What a buyer does with it
 
+A progress bar at the top of every screen shows six steps (Define the RFx, Collect and read, Compare, Resolve issues, Award and approve, Record the decision), what state each is in, who owns the next action and a link to it. Statuses use plain words with an icon. The machine code (PASS, BLOCKED and so on) stays in a tooltip and in the exports.
+
 1. Inbox. Press "Process all" and Claude reads the documents, including the attachments that arrive inside emails. It starts with 10 and reaches 12 after a second "Process all", once the Zenith email has been read.
 2. Comparison. Every supplier on the same 30 lines in rupees per RFQ unit, with the questionnaire answers next to the prices. The page has three views: the table, a heatmap of how far each price is above the best eligible one, and a coverage chart. Clicking any number opens the supplier's own document with the quoted text highlighted, and a short trail of who did what to get from the document to that number.
 3. Exceptions. Everything the system would not decide alone: a USD quote with no approved rate, a minimum order above the quantity, a price read from a photo, a formula that disagrees with its own cache. The buyer can accept, correct or reject each one with a reason, or have Claude draft one email per supplier asking about it.
 4. Ask the analyst. Plain-language questions over the whole comparison, answered with text, tables, charts and Excel exports. Source chips in the answer open the evidence behind each claim, and a chip that points at nothing is struck through.
-5. Award. The buyer submits a scenario and a finance approver signs off. The approval screen shows how much of the award's value was checked by code, confirmed by the buyer, or is only the AI's reading. If the data changes after submission the award is marked stale.
-6. RFx copilot. The buyer describes what they need in words and Claude drafts the scope, lines, questionnaire and terms. Releasing it writes to an outbox. Nothing is emailed.
+5. Award. A decision summary comes first: the chosen scenario, the lowest single supplier and the gap to it, which suppliers cannot be compared fairly, what still blocks the decision, and who acts next. The buyer submits a scenario and a finance approver signs off. The approval screen shows how much of the award's value was checked by code, confirmed by the buyer, or is only the AI's reading. If the data changes after submission the award is marked stale.
+6. RFx copilot. The buyer describes what they need in words and Claude drafts the scope, lines, questionnaire and terms. Releasing it writes to an outbox. Nothing is emailed, and the draft does not feed the Inbox, which uses the prepared RFQ. The copilot is first in the top menu, but the demo starts at the Inbox.
 7. Ledger. Every decision is recorded in a hash-chained log.
 
-The "Acting as" switch at the top right changes between the buyer and the finance approver. It is a demo control, not real sign-in.
+The "Acting as (demo)" switch at the top right changes between the buyer (Priya) and the finance approver (Amit). It is a demo control, not real sign-in.
 
 ## How it decides what to trust
 
@@ -69,7 +71,7 @@ The supplier documents are in `data/supplier_documents`, with the answer key in 
 ## Tests and measurements
 
 ```bash
-npm test                       # unit and security tests, no network
+npm test                       # unit and security tests (153 in 19 files), no network
 npx tsx scripts/eval.mts       # extraction accuracy against the answer key, from stored model results
 npx tsx scripts/analyst-eval.mts   # analyst conversation checks (real Claude calls)
 npm run e2e                    # browser tests, needs the app running on port 3210
@@ -89,6 +91,8 @@ Read those numbers with care. The dataset is synthetic and I built it, so it sho
 - There is no real sign-in. Roles are a switch, with optional passcodes.
 - Photos are not checked by code. A second read by another model would help and is not built.
 - The system does not compare a document's stated total against its own lines.
+- Landed cost (freight, duty, non-recoverable tax) and the buyer's baseline spend are not modelled, so the app shows no savings figure. The award screen says so.
+- There are no executive dashboards, and suppliers are not invited or given deadlines from inside the app.
 - It handles one RFQ at a time and does not learn from earlier corrections.
 
 ## Layout

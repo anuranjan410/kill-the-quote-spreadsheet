@@ -34,19 +34,24 @@ export function StageBar() {
     blocking: exc.filter((e) => e.severity === "blocking").length,
     blockingForBuyer: exc.filter((e) => e.severity === "blocking" && exceptionOwner(e) === "buyer").length,
     review: exc.filter((e) => e.severity === "review").length,
-    awards: {
-      pending: view.awards.filter((a) => a.status === "PENDING_APPROVAL" && a.inputHash === c.inputHash).length,
-      approved: view.awards.filter((a) => a.status === "APPROVED").length,
-      rejected: view.awards.filter((a) => a.status === "REJECTED").length,
-      stale: view.awards.filter((a) => (a.status === "PENDING_APPROVAL" && a.inputHash !== c.inputHash) || (a.status === "APPROVED" && awardDrift(a, c))).length,
-    },
+    awards: (() => {
+      // Only the latest award decides the stage. Older, superseded ones must not hold it back.
+      const latest = view.awards[view.awards.length - 1];
+      const drifted = !!latest && ((latest.status === "PENDING_APPROVAL" && latest.inputHash !== c.inputHash) || (latest.status === "APPROVED" && awardDrift(latest, c)));
+      return {
+        pending: latest && latest.status === "PENDING_APPROVAL" && !drifted ? 1 : 0,
+        approved: latest && latest.status === "APPROVED" && !drifted ? 1 : 0,
+        rejected: latest && latest.status === "REJECTED" ? 1 : 0,
+        stale: drifted ? 1 : 0,
+      };
+    })(),
   };
   const stages = computeStages(facts);
   const current = stages.find((s) => s.status !== "COMPLETED") ?? stages[stages.length - 1];
   return (
     <nav aria-label="Sourcing progress" className="border-b border-slate-200 bg-slate-50">
       <div className="mx-auto max-w-[1400px] px-4 py-2">
-        <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+        <ol role="list" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
           {stages.map((s) => {
             const look = LOOK[s.status];
             return (

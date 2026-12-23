@@ -30,6 +30,11 @@ describe("workflow stages", () => {
     expect(get(f, "compare").status).toBe("NEEDS_ATTENTION");
     expect(get(f, "compare").detail).toMatch(/30 supplier prices/);
   });
+  it("compare is not completed while some documents are still unread", () => {
+    const f = { ...base, docs: { total: 12, read: 5, working: 2, failed: 0 }, blockedLines: 0 };
+    expect(get(f, "compare").status).toBe("IN_PROGRESS");
+    expect(get({ ...f, docs: { total: 12, read: 12, working: 0, failed: 0 } }, "compare").status).toBe("COMPLETED");
+  });
   it("open exceptions need attention and name the next action; zero means completed", () => {
     const read = { ...base, docs: { total: 12, read: 12, working: 0, failed: 0 } };
     const s = get({ ...read, blocking: 31, review: 11 }, "resolve");

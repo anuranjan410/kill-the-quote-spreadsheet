@@ -51,7 +51,7 @@ function Ledger() {
           </>
         }
       />
-      <PageIntro purpose="A permanent record of every action on this workspace: documents received, AI extraction, approvals, awards and resets. Entries are hash-chained, so they cannot be edited or removed without breaking the chain." next="Check that the chain shows intact, then filter by person, supplier or line to trace a decision back to who made it and why." />
+      <PageIntro purpose="A permanent record of every action on this workspace: documents received, AI extraction, approvals, awards and resets. Each entry is linked to the one before it, so any edit or deletion shows up as a broken chain." next="Check that the chain shows intact, then filter by person, supplier or line to trace a decision back to who made it and why." />
       <input aria-label="Filter ledger" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter (e.g. award, L05, Amit)" className="mb-3 w-full max-w-sm rounded-md border border-slate-300 px-2 py-1 text-sm" />
       <Card className="overflow-auto">
         <table className="w-full text-sm">

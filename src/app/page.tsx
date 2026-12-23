@@ -96,7 +96,9 @@ function Inbox() {
           const allRead = readCount === s.documents.length;
           const qs = s.qualification.status;
           const blockedLines = s.coverage.blocked;
-          const reason = !allRead
+          const reason = s.documents.length === 0
+            ? "No documents received yet"
+            : !allRead
             ? `${s.documents.length - readCount} of ${s.documents.length} documents are not read yet`
             : qs === "FAIL" || qs === "NEEDS_REVIEW"
               ? `Questionnaire: ${label(QUALIFICATION, qs).text.toLowerCase()}`
@@ -170,7 +172,7 @@ function Inbox() {
             <div className="pt-3">
               <p className="text-sm">
                 <span className="font-semibold tabular">{s.linesIncluded ? inrBig(s.comparableValue) : "Not available"}</span>{" "}
-                <span className="text-slate-600">{s.linesIncluded ? "value of comparable lines only" : "no comparable lines yet"}</span>
+                <span className="text-slate-600">{s.linesIncluded ? "value of lines that can be compared (including any with a caveat)" : "no comparable lines yet"}</span>
               </p>
               <p className="text-xs text-slate-600">{s.coverageLine}</p>
               <div className="mt-2 flex flex-wrap gap-1">

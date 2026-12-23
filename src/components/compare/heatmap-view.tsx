@@ -56,7 +56,7 @@ export function HeatmapView({ c, rows, onOpen }: { c: Computed; rows: Computed["
           <tbody>
             {heat.map((r) => (
               <tr key={r.lineId} className="border-t border-slate-100">
-                <th scope="row" className="px-3 py-1 text-left align-top font-normal">
+                <th scope="row" className="sticky left-0 bg-white px-3 py-1 text-left align-top font-normal">
                   <span className="font-medium">{r.lineId}</span> <span className="text-[13px]">{r.description}</span>
                 </th>
                 <td className="px-2 py-1 text-right align-top tabular">{r.best !== null ? inr(r.best) : <span className="text-xs text-slate-600">no eligible quote</span>}</td>

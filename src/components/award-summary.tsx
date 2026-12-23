@@ -15,7 +15,7 @@ function approvalState(awards: AwardRecord[], computed: Computed): { tone: Tone;
   const drift = a.status === "REJECTED" ? null : awardDrift(a, computed);
   if (a.status === "PENDING_APPROVAL" && drift) return { tone: "red", icon: "✕", text: "Stale. Data changed after submission, so it cannot be approved.", owner: "Next action: the buyer re-runs the scenario and resubmits." };
   if (a.status === "PENDING_APPROVAL") return { tone: "amber", icon: "!", text: "Waiting for finance approval.", owner: "Next action: the Finance approver approves or rejects." };
-  if (a.status === "APPROVED" && drift) return { tone: "red", icon: "✕", text: `Approved by ${a.decidedBy ?? "finance"}, but the data has changed since.`, owner: "Next action: the buyer resubmits before any PO is raised." };
+  if (a.status === "APPROVED" && drift) return { tone: "red", icon: "✕", text: `Approved by ${a.decidedBy ?? "finance"}, but the data has changed since.`, owner: "Next action: the buyer resubmits before any purchase order is raised." };
   if (a.status === "APPROVED") return { tone: "green", icon: "✓", text: `Approved by ${a.decidedBy ?? "finance"}.`, owner: "Next action: the buyer can proceed to a purchase order, which this prototype does not model." };
   return { tone: "red", icon: "✕", text: `Rejected by ${a.decidedBy ?? "finance"}.`, owner: "Next action: the buyer changes the scenario and resubmits." };
 }
@@ -58,14 +58,14 @@ export function AwardSummary({ r, computed, awards, name }: { r: ScenarioResult;
           </p>
         </div>
         <div className={row}>
-          <p className="font-medium text-slate-800">Lowest single supplier</p>
+          <p className="font-medium text-slate-800">Best single supplier (most lines covered, then cheapest)</p>
           <p className="text-slate-700">
             {best ? (
               <>
                 {name(best.supplierId)} · <span className="tabular">{inrBig(best.total)}</span> for {best.linesCovered} line{best.linesCovered === 1 ? "" : "s"}.{" "}
-                {diff === null ? "It covers a different set of lines, so the two totals are not directly comparable." : Math.abs(diff) < 1 ? "Same total as this scenario." : `This scenario is ${inrBig(Math.abs(diff))} ${diff < 0 ? "lower" : "higher"}.`}
+                {diff === null ? "It covers a different set of lines, so the two totals are not directly comparable." : Math.abs(diff) < 1 ? "Same total as this scenario." : `This scenario's total is ${inrBig(Math.abs(diff))} ${diff < 0 ? "lower" : "higher"}. That is a price difference, not a saving.`}
               </>
-            ) : "No single supplier covers the awarded lines."}
+            ) : "No eligible supplier."}
           </p>
         </div>
         <div className={row}>
@@ -93,7 +93,7 @@ export function AwardSummary({ r, computed, awards, name }: { r: ScenarioResult;
       </div>
       <div className="mt-3 rounded-md bg-slate-50 p-2 text-xs text-slate-700">
         <p className="font-semibold text-slate-800">What this number is and is not</p>
-        <p className="mt-0.5">The total is the comparable extended cost in rupees (quantity times unit price) under the approved rules. Landed cost (freight, duty, non-recoverable tax), baseline spend and verified savings are not modelled in this prototype, so no savings figure is claimed.</p>
+        <p className="mt-0.5">The total is quantity times quoted unit price, in rupees, for the lines that can be compared. Freight, duty, non-recoverable tax and your current spend are not included, so this is not a savings figure.</p>
       </div>
     </Card>
   );

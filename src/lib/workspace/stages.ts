@@ -58,7 +58,8 @@ export function computeStages(f: StageFacts): Stage[] {
     const base = { key: "compare" as const, n: 3, name: "Compare", owner: "Buyer" as const, href: "/compare" };
     if (!anyRead) return { ...base, status: "NOT_STARTED", detail: "Waiting for documents", next: "Read the documents first" };
     if (f.blockedLines > 0) return { ...base, status: "NEEDS_ATTENTION", detail: `${plural(f.blockedLines, "supplier price")} cannot be compared yet`, next: "Open a blocked cell to see why" };
-    return { ...base, status: "COMPLETED", detail: "All quoted lines are comparable", next: "Review the comparison" };
+    if (f.docs.read < f.docs.total) return { ...base, status: "IN_PROGRESS", detail: "No price is blocked so far, but some documents are not read yet", next: "Finish reading the documents" };
+    return { ...base, status: "COMPLETED", detail: "No supplier price is blocked", next: "Review the comparison" };
   })();
 
   const resolve: Stage = (() => {
